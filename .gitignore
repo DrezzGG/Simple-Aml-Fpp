@@ -1,0 +1,7 @@
+/build/
+/obj/
+/libs/
+/deps/
+/artifacts/
+*.so
+*.o
