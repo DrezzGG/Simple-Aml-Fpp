@@ -38,7 +38,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ndk-build NDK_PROJECT_PATH=. \
+          NDK_BUILD="$ANDROID_HOME/ndk/27.2.12479018/ndk-build"
+          test -x "$NDK_BUILD"
+          "$NDK_BUILD" NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
             NDK_APPLICATION_MK=Application.mk \
             NDK_OUT=build/obj \
