@@ -1,50 +1,71 @@
 # SimpleAmlFpp
 
-A lightweight AML plugin prototype for GTA San Andreas Android. The first target is **32-bit ARM (armeabi-v7a)**.
+AML plugin for GTA San Andreas Android, targeting 32-bit ARM (armeabi-v7a).
 
-## Current scope
+## First-person camera
 
-- Reads GTA SA's native camera-toggle touch widget (`WIDGET_CAM_TOGGLE`) through AML PSDK.
-- Gesture modes: hold, double tap, and triple tap.
-- Optional one-tap first-person toggle while on foot.
-- Uses GTA SA's existing camera modes:
-  - `MODE_1STPERSON_RUNABOUT` while in a vehicle.
-  - `MODE_1STPERSON` while on foot.
-- Optional reset when leaving a vehicle.
-- Gamepad shortcut: SELECT + configurable face button.
+The plugin selects GTA San Andreas' native first-person camera modes:
+- In vehicles: `MODE_1STPERSON_RUNABOUT`
+- On foot (when enabled): `MODE_1STPERSON`
+
+This is intended to use the game's first-person camera implementation, not a third-person camera pulled closer to the player. It does not yet replace the game's native camera calculation with custom driver-seat offsets. Vehicle-specific positioning and visual behavior still require in-game validation on the target Android game build.
+
+## Controls
+
+- Touch mode 1: hold the camera button for the configured duration.
+- Touch mode 2: double-tap the camera button.
+- Touch mode 3: triple-tap the camera button within the configured interval.
+- Optional on-foot toggle: one tap on the camera button.
+- Gamepad: SELECT + CUSTOM (Circle is the current default CUSTOM face button).
+- Optional reset when exiting a vehicle.
 
 ## Configuration
 
-AML config name: `net.drezzsimplefpp.ini`
+AML config name: `net.drezzsimplefpp.ini`.
 
-| Key in `[Fpp Control]` | Default | Meaning |
-|---|---:|---|
-| `Fpp Touch Mode` | 1 | 1 = hold, 2 = double tap, 3 = triple tap |
-| `Touch Hold Duration (ms)` | 500 | Hold threshold |
-| `Touch Tap Interval (ms)` | 300 | Maximum interval between taps |
-| `Camera Button On Foot` | 0 | Enable one-tap FPP toggle on foot |
-| `Gamepad Button` | SELECT+CUSTOM | Shortcut label |
-| `Gamepad Custom Button` | 4 | 1 = Square, 2 = Triangle, 3 = Cross, 4 = Circle |
-| `FPP Reset On Vehicle Exit` | 1 | Restore camera mode after leaving a vehicle |
-| `Debug Log` | 0 | Enable diagnostic logging |
+```ini
+; SimpleAmlFpp Configuration
+; Author  : Drezz
+; Credits : ChatGPT Codex
 
-A starter config is provided in `configs/net.drezzsimplefpp.ini`.
+[Fpp Control]
+
+; 1 = Hold camera button
+; 2 = Double tap camera button
+; 3 = Triple tap camera button
+Fpp Touch Mode=1
+
+; Hold duration before activating FPP (milliseconds)
+Touch Hold Duration (ms)=500
+
+; Maximum interval between taps (milliseconds)
+Touch Tap Interval (ms)=300
+
+; 0 = Disabled
+; 1 = Enable single-tap FPP toggle on foot
+Camera Button On Foot=0
+
+; Gamepad combination
+Gamepad Button Fpp=SELECT+CUSTOM 
+
+; 0 = Disabled
+; 1 = Reset FPP when exiting vehicle
+FPP Reset On Vehicle Exit=1
+```
 
 ## Build
 
-GitHub Actions builds `libSimpleAmlFpp32.so` for `armeabi-v7a`. Open **Actions → Build SimpleAmlFpp32 → Run workflow**, or push a commit. Download the artifact from the completed workflow run.
+GitHub Actions builds `libSimpleAmlFpp32.so` for `armeabi-v7a`. Run the **Build SimpleAmlFpp32** workflow and download its artifact.
 
-The workflow fetches the public AML mod template and AML PSDK at build time; upstream code is not copied into this repository.
+## Compatibility and status
 
-## Compatibility / status
-
-- Intended game target: GTA SA Android v2.00 32-bit, matching the AML PSDK's documented 32-bit target.
-- 64-bit is intentionally not built yet.
-- This is an initial implementation, not yet runtime-verified. Camera-mode behavior and gesture interaction must be tested in-game before calling it stable.
-- A different game build or incompatible AML/PSDK revision may have incompatible offsets or hooks.
+- Intended target: GTA SA Android v2.00 32-bit with AML.
+- This source update is not yet runtime-verified.
+- A successful build confirms compilation only. Touch gesture behavior, camera appearance, vehicle seating position, and gamepad input must still be tested in-game.
+- Camera behavior can differ between vehicle models and game versions. No universal custom seat offset is claimed.
 
 ## Credits
 
 - Author: Drezz
 - Credits: ChatGPT Codex
-- AML Mod Loader and AML PSDK contributors for the plugin framework and GTA SA SDK definitions.
+- AML Mod Loader and AML PSDK contributors.
