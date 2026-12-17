@@ -63,8 +63,7 @@ namespace
             TheCamera.SetActiveMode(GetFppMode());
             g_fppActive = true;
 
-            if (g_debugLog)
-                logger->Info("FPP enabled (%s), previous camera mode=%d", reason, (int)g_previousMode);
+            logger->Info("FPP enabled: %s", reason);
             return;
         }
 
@@ -74,8 +73,7 @@ namespace
         g_fppActive = false;
         g_havePreviousMode = false;
 
-        if (g_debugLog)
-            logger->Info("FPP disabled (%s)", reason);
+        logger->Info("FPP disabled: %s", reason);
     }
 
     void ToggleFpp(const char* reason)
