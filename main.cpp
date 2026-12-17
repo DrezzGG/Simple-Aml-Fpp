@@ -34,6 +34,7 @@ namespace
     int g_tapCount = 0;
     bool g_releaseLatch = false;
     bool g_gamepadLatch = false;
+    uintptr_t g_gameLibrary = 0;
 
     bool IsPlayerInVehicle()
     {
@@ -214,9 +215,9 @@ DECL_HOOKv(CTimer__Update)
     PollGamepad();
 }
 
-DECL_HOOKv(CCamera__CamControl)
+DECL_HOOKv(CCamera__CamControl, CCamera* self)
 {
-    CCamera__CamControl();
+    CCamera__CamControl(self);
     EnforceFppCameraMode();
 }
 
@@ -250,8 +251,15 @@ ON_MOD_LOAD()
 
     cfg->Save();
 
+    g_gameLibrary = aml->GetLib("libGTASA.so");
+    if (!g_gameLibrary)
+    {
+        logger->Error("libGTASA.so not found; camera hook was not installed");
+        return;
+    }
+
     HOOK(CTimer__Update, CTimer::Update);
-    HOOK(CCamera__CamControl, CCamera::CamControl);
+    HOOKSYM(CCamera__CamControl, g_gameLibrary, "_ZN7CCamera10CamControlEv");
 
     logger->Info("Loaded. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d",
         g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0);
