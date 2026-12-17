@@ -1,6 +1,7 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <mod/config.h>
+#include <cstring>
 
 #include <aml-psdk/game_sa/base/Timer.h>
 #include <aml-psdk/game_sa/engine/Pad.h>
@@ -9,7 +10,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/enum/Camera.h>
 
-MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.1.0, Drezz, net.drezzsimplefpp)
+MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.2.0, Drezz, net.drezzsimplefpp)
 
 namespace
 {
@@ -19,10 +20,10 @@ namespace
     int  g_touchMode = 1;
     int  g_holdDurationMs = kDefaultHoldMs;
     int  g_tapIntervalMs = kDefaultTapIntervalMs;
-    int  g_gamepadCustomButton = 4;
     bool g_cameraButtonOnFoot = false;
     bool g_resetOnVehicleExit = true;
-    bool g_debugLog = false;
+
+    bool g_gamepadComboEnabled = true;
 
     bool g_fppActive = false;
     bool g_havePreviousMode = false;
@@ -82,27 +83,19 @@ namespace
         SetFpp(!g_fppActive, reason);
     }
 
-    bool IsCustomGamepadButtonPressed(const CControllerState& state)
-    {
-        switch (g_gamepadCustomButton)
-        {
-            case 1: return state.ButtonSquare > 0;
-            case 2: return state.ButtonTriangle > 0;
-            case 3: return state.ButtonCross > 0;
-            case 4: return state.ButtonCircle > 0;
-            default: return state.ButtonCircle > 0;
-        }
-    }
-
     void PollGamepad()
     {
+        if (!g_gamepadComboEnabled)
+            return;
+
         CPad* pad = CPad::GetPad(0);
         if (!pad)
             return;
 
+        // SELECT + CUSTOM: Circle is the default CUSTOM face button.
         const bool comboPressed =
             pad->NewState.Select > 0 &&
-            IsCustomGamepadButtonPressed(pad->NewState);
+            pad->NewState.ButtonCircle > 0;
 
         if (comboPressed && !g_gamepadLatch)
             ToggleFpp("gamepad SELECT+CUSTOM");
@@ -229,9 +222,9 @@ ON_MOD_LOAD()
     g_holdDurationMs = cfg->GetInt("Touch Hold Duration (ms)", kDefaultHoldMs, "Fpp Control");
     g_tapIntervalMs = cfg->GetInt("Touch Tap Interval (ms)", kDefaultTapIntervalMs, "Fpp Control");
     g_cameraButtonOnFoot = cfg->GetBool("Camera Button On Foot", false, "Fpp Control");
-    g_gamepadCustomButton = cfg->GetInt("Gamepad Custom Button", 4, "Fpp Control");
     g_resetOnVehicleExit = cfg->GetBool("FPP Reset On Vehicle Exit", true, "Fpp Control");
-    g_debugLog = cfg->GetBool("Debug Log", false, "Fpp Control");
+    const char* gamepadButton = cfg->GetString("Gamepad Button Fpp", "SELECT+CUSTOM", "Fpp Control");
+    g_gamepadComboEnabled = gamepadButton && std::strcmp(gamepadButton, "SELECT+CUSTOM") == 0;
 
     if (g_touchMode < 1 || g_touchMode > 3)
         g_touchMode = 1;
@@ -246,8 +239,6 @@ ON_MOD_LOAD()
     if (g_tapIntervalMs > 1000)
         g_tapIntervalMs = 1000;
 
-    if (g_gamepadCustomButton < 1 || g_gamepadCustomButton > 4)
-        g_gamepadCustomButton = 4;
 
     cfg->Save();
 
@@ -261,6 +252,6 @@ ON_MOD_LOAD()
     HOOK(CTimer__Update, CTimer::Update);
     HOOKSYM(CCamera__CamControl, g_gameLibrary, "_ZN7CCamera10CamControlEv");
 
-    logger->Info("Loaded. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d",
-        g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0);
+    logger->Info("Loaded v0.2.0. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d gamepad=%d",
+        g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0, g_gamepadComboEnabled ? 1 : 0);
 }
