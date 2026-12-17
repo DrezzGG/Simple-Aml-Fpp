@@ -1,0 +1,57 @@
+name: Build SimpleAmlFpp32
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build armeabi-v7a plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018
+
+      - name: Fetch AML template and PSDK
+        shell: bash
+        run: |
+          mkdir -p deps
+          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git deps/AndroidModLoader
+          git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
+
+      - name: Build 32-bit shared library
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk-build NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=Android.mk \
+            NDK_APPLICATION_MK=Application.mk \
+            NDK_OUT=build/obj \
+            NDK_LIBS_OUT=build/libs \
+            NDK_DEBUG=0 -j2
+          test -f build/libs/armeabi-v7a/libSimpleAmlFpp32.so
+          mkdir -p artifacts
+          cp build/libs/armeabi-v7a/libSimpleAmlFpp32.so artifacts/
+
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleAmlFpp32
+          path: artifacts/libSimpleAmlFpp32.so
+          if-no-files-found: error
+          retention-days: 30
