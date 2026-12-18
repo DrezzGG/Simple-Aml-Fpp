@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.3, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.4, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -15,11 +15,13 @@ namespace
     bool g_swipeLookRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
-    bool g_cameraTouchWasDown = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
+    float g_swipeDistance = 22.0f;
     float g_arrowOffset = 48.0f;
+    float g_arrowSize = 32.0f;
+    int g_arrowOpacity = 220;
     CSprite2d g_arrowLeft;
     CSprite2d g_arrowRight;
     unsigned int g_swipeLeftCount = 0;
@@ -38,14 +40,40 @@ namespace
 
         // CWidget::SetTexture resolves names through GTA's loaded touch/mobile texture database.
         cameraWidget->SetTexture(g_arrowLeft, const_cast<char*>("TVArrow_Left"), true);
-        cameraWidget->SetTexture(g_arrowRight, const_cast<char*>("TVAroow_Right"), true);
+        cameraWidget->SetTexture(g_arrowRight, const_cast<char*>("TVArrow_Right"), true);
 
         g_arrowLeftReady = g_arrowLeft.m_pTexture != nullptr;
         g_arrowRightReady = g_arrowRight.m_pTexture != nullptr;
-        g_arrowTexturesReady = true;
+        g_arrowTexturesReady = g_arrowLeftReady && g_arrowRightReady;
 
-        logger->Info("Arrow texture lookup: TVArrow_Left=%d TVAroow_Right=%d",
+        logger->Info("Arrow texture lookup: TVArrow_Left=%d TVArrow_Right=%d",
             g_arrowLeftReady ? 1 : 0, g_arrowRightReady ? 1 : 0);
+    }
+
+    bool IsCameraSwipeLeft(CWidget* cameraWidget)
+    {
+        const int touchIndex = cameraWidget->m_nTouchIndex;
+        if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
+            return false;
+        if (CTouchInterface::m_pSwipedWidget[touchIndex] != cameraWidget)
+            return false;
+
+        const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
+        const CVector2D anchor = CTouchInterface::m_vecTouchAnchor[touchIndex];
+        return current.x < anchor.x - g_swipeDistance;
+    }
+
+    bool IsCameraSwipeRight(CWidget* cameraWidget)
+    {
+        const int touchIndex = cameraWidget->m_nTouchIndex;
+        if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
+            return false;
+        if (CTouchInterface::m_pSwipedWidget[touchIndex] != cameraWidget)
+            return false;
+
+        const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
+        const CVector2D anchor = CTouchInterface::m_vecTouchAnchor[touchIndex];
+        return current.x > anchor.x + g_swipeDistance;
     }
 }
 
@@ -67,19 +95,11 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     // Reuse the same static camera-widget swipe API from 0.1.6,
     // which was confirmed by the user's in-game diagnostic.
-    const bool touchDown = CTouchInterface::IsHeldDown(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
-    const bool swipedLeft =
-        CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
-    const bool swipedRight =
-        CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
+    const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
+    const bool swipedRight = IsCameraSwipeRight(cameraWidget);
 
-    // Remember that the camera widget was held before/while the swipe is active.
-    if (touchDown)
-        g_cameraTouchWasDown = true;
-
-    // Start/refresh the look direction when GTA reports a camera-widget swipe.
-    // Do not require touchDown on this exact frame: some builds report the
-    // swipe event on the transition frame.
+    // Use GTA's widget ownership and touch anchor, with a configurable
+    // threshold that affects only the camera widget.
     if (swipedLeft != swipedRight)
     {
         if (g_invertSwipeCam)
@@ -97,12 +117,13 @@ DECL_HOOK(void, CTouchInterface__Update)
         if (swipedRight) ++g_swipeRightCount;
     }
 
-    // Release only when GTA reports that the camera widget is no longer held.
-    if (!touchDown && g_cameraTouchWasDown)
+    // Clear the latched look input on GTA's actual camera-widget release event.
+    CVector2D releasePosition;
+    if (CTouchInterface::IsReleased(
+            CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
-        g_cameraTouchWasDown = false;
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
@@ -124,16 +145,16 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
 
     const CRect& bounds = cameraWidget->m_RectScreen;
     const float centerY = (bounds.top + bounds.bottom) * 0.5f;
-    const float arrowSize = 32.0f;
+    const float arrowSize = g_arrowSize;
     const float centerX = (bounds.left + bounds.right) * 0.5f;
     const float halfButtonWidth = (bounds.right - bounds.left) * 0.5f;
     const float gap = g_arrowOffset;
-    const CRGBA white(255, 255, 255, 255);
+    const CRGBA arrowColor(255, 255, 255, static_cast<unsigned char>(g_arrowOpacity));
 
     if (g_swipeLookLeft && g_arrowLeftReady)
     {
         const float x = centerX - halfButtonWidth - gap - arrowSize;
-        g_arrowLeft.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, white);
+        g_arrowLeft.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
     }
     else if (g_swipeLookRight && g_arrowRightReady)
     {
@@ -157,9 +178,18 @@ ON_MOD_LOAD()
 {
     logger->SetTag("SwipeCam");
     g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
+    g_swipeDistance = cfg->GetFloat("Swipe Distance", 22.0f, "SwipeCam");
     g_arrowOffset = cfg->GetFloat("Arrow Offset", 48.0f, "SwipeCam");
+    g_arrowSize = cfg->GetFloat("Arrow Size", 32.0f, "SwipeCam");
+    g_arrowOpacity = cfg->GetInt("Arrow Opacity", 220, "SwipeCam");
+    if (g_swipeDistance < 1.0f) g_swipeDistance = 1.0f;
+    if (g_swipeDistance > 200.0f) g_swipeDistance = 200.0f;
     if (g_arrowOffset < 0.0f) g_arrowOffset = 0.0f;
     if (g_arrowOffset > 300.0f) g_arrowOffset = 300.0f;
+    if (g_arrowSize < 8.0f) g_arrowSize = 8.0f;
+    if (g_arrowSize > 128.0f) g_arrowSize = 128.0f;
+    if (g_arrowOpacity < 0) g_arrowOpacity = 0;
+    if (g_arrowOpacity > 255) g_arrowOpacity = 255;
     cfg->Save();
 
     HOOK(CTouchInterface__Update, CTouchInterface::Update);
@@ -167,6 +197,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.2.3 loaded. Invert=%d ArrowOffset=%.1f",
-        g_invertSwipeCam ? 1 : 0, g_arrowOffset);
+    logger->Info("SwipeCam 0.2.4 loaded. Invert=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+        g_invertSwipeCam ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
