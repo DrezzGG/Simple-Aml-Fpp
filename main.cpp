@@ -8,6 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -46,7 +47,7 @@ namespace
         if (aml->WriteBufferToFile(path, updated.data(), updated.size()))
             logger->Info("Default config header added");
         else
-            logger->Warn("Unable to add default config header");
+            logger->Print(LogP_Warn, "Unable to add default config header");
     }
 
     ISAUtils* g_sautils = nullptr;
