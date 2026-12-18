@@ -55,7 +55,8 @@ namespace
         const int touchIndex = cameraWidget->m_nTouchIndex;
         if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
             return false;
-        if (CTouchInterface::m_pSwipedWidget[touchIndex] != cameraWidget)
+        if (CTouchInterface::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
+            !CTouchInterface::IsTouchDown(touchIndex))
             return false;
 
         const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
@@ -181,7 +182,7 @@ ON_MOD_LOAD()
     g_swipeDistance = cfg->GetFloat("Swipe Distance", 22.0f, "SwipeCam");
     g_arrowOffset = cfg->GetFloat("Arrow Offset", 48.0f, "SwipeCam");
     g_arrowSize = cfg->GetFloat("Arrow Size", 32.0f, "SwipeCam");
-    g_arrowOpacity = cfg->GetInt("Arrow Opacity", 220, "SwipeCam");
+    g_arrowOpacity = static_cast<int>(cfg->GetFloat("Arrow Opacity", 220.0f, "SwipeCam"));
     if (g_swipeDistance < 1.0f) g_swipeDistance = 1.0f;
     if (g_swipeDistance > 200.0f) g_swipeDistance = 200.0f;
     if (g_arrowOffset < 0.0f) g_arrowOffset = 0.0f;
