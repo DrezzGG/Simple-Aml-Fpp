@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.1, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.2, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -65,6 +65,7 @@ namespace
         SaveIntConfig("Mode Swipe", g_modeSwipe);
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
+        g_arrowLookLeft = g_arrowLookRight = false;
     }
 
     void OnSwipeDistanceChanged(int, int value, void*) { g_swipeDistance = (float)value; SaveFloatConfig("Swipe Distance", g_swipeDistance); }
@@ -190,13 +191,18 @@ DECL_HOOK(void, CTouchInterface__Update)
             CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
     {
         const bool wasTap = g_cameraTouchActive && !g_swipeTriggeredDuringTouch;
+        const bool completedSwipe = g_cameraTouchActive && g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
-        if (g_modeSwipe == 1 && wasTap)
+
+        // FIXED (1): leave the camera at the angle reached by the swipe.
+        // A normal tap on the camera widget restores the original vehicle view.
+        // HOLD (0): return to the normal vehicle camera as soon as the swipe ends.
+        if ((g_modeSwipe == 1 && wasTap) || (g_modeSwipe == 0 && completedSwipe))
             TheCamera.RestoreWithJumpCut();
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
@@ -274,6 +280,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.3.0 loaded. Invert=%d ModeSwipe=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
-        g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
+    logger->Info("SwipeCam 0.3.2 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+        g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
