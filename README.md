@@ -30,13 +30,23 @@ Invert Swipe Cam = 0
 
 ; Distance between the arrow and the camera button (pixels)
 Arrow Offset = 48
+
+; Horizontal movement needed to trigger swipe (pixels)
+; Lower = more sensitive, Higher = less sensitive
+Swipe Distance = 22
+
+; Arrow width and height (pixels)
+Arrow Size = 32
+
+; 0 = invisible, 255 = fully opaque
+Arrow Opacity = 220
 ```
 
 ## Arrow textures
 
 The plugin looks up the built-in mobile texture names:
 - `TVArrow_Left`
-- `TVAroow_Right`
+- `TVArrow_Right`
 
 Texture availability and exact in-game appearance must be validated on the target GTA SA mobile build.
 
@@ -48,7 +58,7 @@ GitHub Actions builds both Android ABIs:
 
 ## Status
 
-The hold-to-look state is driven by the native touch-down state and camera-widget swipe detection. Build success does not replace in-game validation of touch timing, texture lookup, and arrow placement.
+The hold-to-look state uses the camera widget's initial touch association and native release event. Swipe sensitivity is configurable per camera widget. Build success does not replace in-game validation of touch timing, texture lookup, and arrow placement.
 
 ## Credits
 
