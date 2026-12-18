@@ -9,7 +9,7 @@
 #include "isautils.h"
 #include <chrono>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.1, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.2, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -194,6 +194,10 @@ DECL_HOOK(void, CTouchInterface__Update)
     }
     if (g_swipeReturnPending && now >= g_swipeReturnDeadline)
     {
+        g_holdLookLeft = false;
+        g_holdLookRight = false;
+        g_swipeLookLeft = false;
+        g_swipeLookRight = false;
         TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
         g_swipeReturnPending = false;
         g_swipeArrowLatchedLeft = false;
@@ -277,12 +281,22 @@ DECL_HOOK(void, CTouchInterface__Update)
         }
         else
         {
-            g_holdLookLeft = false;
-            g_holdLookRight = false;
+            const bool keepSwipeLeft = g_holdLookLeft;
+            const bool keepSwipeRight = g_holdLookRight;
             if (g_delaySwipeMs > 0 && hadActiveSwipeAngle)
             {
+                // Keep the last swipe look input active for the configured
+                // duration after release, then return the camera to center.
+                g_holdLookLeft = keepSwipeLeft;
+                g_holdLookRight = keepSwipeRight;
                 g_swipeReturnPending = true;
                 g_swipeReturnDeadline = now + std::chrono::milliseconds(g_delaySwipeMs);
+            }
+            else
+            {
+                g_holdLookLeft = false;
+                g_holdLookRight = false;
+                g_swipeReturnPending = false;
             }
         }
 
@@ -373,6 +387,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.0 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.2 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
