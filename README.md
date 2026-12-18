@@ -7,7 +7,7 @@ SwipeCam is an open-source Android Mod Loader (AML) plugin for **Grand Theft Aut
 - Swipe left or right on the existing vehicle camera button to control the camera.
 - **HOLD mode:** camera look remains active while the camera button is held.
 - **SWIPE mode:** keeps the reached camera angle after the finger is released.
-- Optional release delay for HOLD mode.
+- Optional release delay for HOLD mode only.
 - Configurable swipe distance, arrow position, arrow size, and arrow opacity.
 - Optional camera direction inversion.
 - Left and right arrow indicators use the original GTA San Andreas Mobile texture resources from `texdb` (`TVArrow_Left.png` and `TVArrow_Right.png`).
@@ -53,7 +53,7 @@ The configuration header identifies the author and credits. Existing configurati
 - Android Mod Loader (AML).
 - SAUtils 1.6 or later for the in-game settings integration.
 
-The `Delay Hold` option is INI-only and is intentionally not exposed in SAUtils.
+There is no SWIPE delay setting. The `Delay Hold` option applies only to HOLD mode and is INI-only; it is intentionally not exposed in SAUtils.
 
 ## Installation
 
