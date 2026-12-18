@@ -7,7 +7,7 @@ SwipeCam is an open-source Android Mod Loader (AML) plugin for **Grand Theft Aut
 - Swipe left or right on the existing vehicle camera button to control the camera.
 - **HOLD mode:** camera look remains active while the camera button is held.
 - **SWIPE mode:** keeps the reached camera angle after the finger is released.
-- Optional release delays for HOLD and SWIPE modes.
+- Optional release delay for HOLD mode.
 - Configurable swipe distance, arrow position, arrow size, and arrow opacity.
 - Optional camera direction inversion.
 - Left and right arrow indicators use the original GTA San Andreas Mobile texture resources from `texdb` (`TVArrow_Left.png` and `TVArrow_Right.png`).
@@ -41,7 +41,6 @@ Configuration file: `net.drezzswipecam.ini`
 | `Mode Swipe` | `1` | `0` = HOLD, `1` = SWIPE. |
 | `Swipe Distance` | `60` | Horizontal movement threshold in pixels. |
 | `Delay Hold` | `0` | HOLD release delay in milliseconds. `0` disables the delay. |
-| `Delay Swipe` | `0` | SWIPE auto-return delay in milliseconds. `0` keeps the reached angle. |
 | `Arrow Offset` | `30` | Distance between the camera button and the arrow. |
 | `Arrow Size` | `55` | Arrow size. |
 | `Arrow Opacity` | `100` | Arrow opacity from `0` to `255`. |
@@ -54,7 +53,7 @@ The configuration header identifies the author and credits. Existing configurati
 - Android Mod Loader (AML).
 - SAUtils 1.6 or later for the in-game settings integration.
 
-The `Delay Hold` and `Delay Swipe` options are INI-only settings and are intentionally not exposed in SAUtils.
+The `Delay Hold` option is INI-only and is intentionally not exposed in SAUtils.
 
 ## Installation
 
