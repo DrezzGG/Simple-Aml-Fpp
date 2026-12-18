@@ -52,13 +52,13 @@ namespace
                 {
                     if (currentHeader[i] == '\\\\' && i + 1 < currentHeader.size() && currentHeader[i + 1] == 'n')
                     {
-                        fixedHeader.push_back('\\n');
+                        fixedHeader.push_back('\n');
                         ++i;
                     }
                     else fixedHeader.push_back(currentHeader[i]);
                 }
                 std::string repaired = fixedHeader;
-                repaired.append(section, existing + length);
+                repaired.append(section, static_cast<size_t>((existing + length) - section));
                 if (aml->WriteBufferToFile(path, repaired.data(), repaired.size()))
                     logger->Info("Malformed config header repaired");
                 return;
