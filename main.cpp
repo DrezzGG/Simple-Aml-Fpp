@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.8, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.9, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -16,9 +16,13 @@ namespace
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
     bool g_arrowTexturesReady = false;
+    bool g_arrowLeftReady = false;
+    bool g_arrowRightReady = false;
     float g_arrowOffset = 48.0f;
     CSprite2d g_arrowLeft;
     CSprite2d g_arrowRight;
+    unsigned int g_swipeLeftCount = 0;
+    unsigned int g_swipeRightCount = 0;
 
     bool IsPlayerInVehicle()
     {
@@ -26,28 +30,32 @@ namespace
         return player && player->bInVehicle;
     }
 
-    void LoadArrowTextures()
+    void LoadArrowTextures(CWidget* cameraWidget)
     {
-        if (g_arrowTexturesReady)
+        if (g_arrowTexturesReady || !cameraWidget)
             return;
 
-        // These names are looked up in the game's loaded mobile texture database.
-        g_arrowLeft.SetTexture("TVArrow_Left");
-        g_arrowRight.SetTexture("TVAroow_Right");
+        // CWidget::SetTexture resolves names through GTA's loaded touch/mobile texture database.
+        cameraWidget->SetTexture(g_arrowLeft, const_cast<char*>("TVArrow_Left"), true);
+        cameraWidget->SetTexture(g_arrowRight, const_cast<char*>("TVAroow_Right"), true);
+
+        g_arrowLeftReady = g_arrowLeft.m_pTexture != nullptr;
+        g_arrowRightReady = g_arrowRight.m_pTexture != nullptr;
         g_arrowTexturesReady = true;
 
-        logger->Info("Arrow texture lookup: left=%d right=%d",
-            g_arrowLeft.m_pTexture != nullptr,
-            g_arrowRight.m_pTexture != nullptr);
+        logger->Info("Arrow texture lookup: TVArrow_Left=%d TVAroow_Right=%d",
+            g_arrowLeftReady ? 1 : 0, g_arrowRightReady ? 1 : 0);
     }
 }
 
-// Latch the swipe direction until the originating touch is released.
+// Read the actual camera widget's own gesture state. Keep the direction latched
+// until the same touch slot is released, even if the finger moves outside the button.
 DECL_HOOK(void, CTouchInterface__Update)
 {
     CTouchInterface__Update();
 
-    if (!IsPlayerInVehicle())
+    CWidget* cameraWidget = CTouchInterface::m_pWidgets[CTouchInterface::WIDGET_CAM_TOGGLE];
+    if (!IsPlayerInVehicle() || !cameraWidget)
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
@@ -56,39 +64,40 @@ DECL_HOOK(void, CTouchInterface__Update)
         return;
     }
 
-    const bool touchDown = CTouchInterface::IsTouchDown(0);
-    if (!touchDown)
+    const bool swipedLeft = cameraWidget->IsSwipedLeft();
+    const bool swipedRight = cameraWidget->IsSwipedRight();
+
+    // Swipe detection can be reported on the release/update edge. Do not gate
+    // this event behind IsTouchDown(), or the direction can be discarded.
+    if (swipedLeft != swipedRight)
+    {
+        if (g_invertSwipeCam)
+        {
+            g_holdLookLeft = swipedRight;
+            g_holdLookRight = swipedLeft;
+        }
+        else
+        {
+            g_holdLookLeft = swipedLeft;
+            g_holdLookRight = swipedRight;
+        }
+
+        if (swipedLeft) ++g_swipeLeftCount;
+        if (swipedRight) ++g_swipeRightCount;
+    }
+
+    const int touchIndex = cameraWidget->m_nTouchIndex;
+    if (touchIndex < 0 || !CTouchInterface::IsTouchDown(touchIndex))
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
-    }
-    else
-    {
-        const bool swipedLeft =
-            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
-        const bool swipedRight =
-            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
-
-        if (swipedLeft != swipedRight)
-        {
-            if (g_invertSwipeCam)
-            {
-                g_holdLookLeft = swipedRight;
-                g_holdLookRight = swipedLeft;
-            }
-            else
-            {
-                g_holdLookLeft = swipedLeft;
-                g_holdLookRight = swipedRight;
-            }
-        }
     }
 
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
 }
 
-// Draw the directional feedback beside the existing camera widget.
+// Draw arrow feedback around the existing camera widget, without creating a control.
 DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
 {
     CTouchInterface__DrawAll(enabled);
@@ -100,7 +109,7 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
     if (!cameraWidget)
         return;
 
-    LoadArrowTextures();
+    LoadArrowTextures(cameraWidget);
 
     const CRect& bounds = cameraWidget->m_RectScreen;
     const float centerY = (bounds.top + bounds.bottom) * 0.5f;
@@ -108,14 +117,14 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
     const float centerX = (bounds.left + bounds.right) * 0.5f;
     const float halfButtonWidth = (bounds.right - bounds.left) * 0.5f;
     const float gap = g_arrowOffset;
-
     const CRGBA white(255, 255, 255, 255);
-    if (g_swipeLookLeft && g_arrowLeft.m_pTexture)
+
+    if (g_swipeLookLeft && g_arrowLeftReady)
     {
         const float x = centerX - halfButtonWidth - gap - arrowSize;
         g_arrowLeft.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, white);
     }
-    else if (g_swipeLookRight && g_arrowRight.m_pTexture)
+    else if (g_swipeLookRight && g_arrowRightReady)
     {
         const float x = centerX + halfButtonWidth + gap;
         g_arrowRight.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, white);
@@ -147,6 +156,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.1.8 loaded. Invert=%d ArrowOffset=%.1f",
+    logger->Info("SwipeCam 0.1.9 loaded. Invert=%d ArrowOffset=%.1f",
         g_invertSwipeCam ? 1 : 0, g_arrowOffset);
 }
