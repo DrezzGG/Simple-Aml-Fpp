@@ -9,7 +9,7 @@
 #include "isautils.h"
 #include <chrono>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.2, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.3, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -252,10 +252,10 @@ DECL_HOOK(void, CTouchInterface__Update)
     // SWIPE retains the original 0.3.7 GTA release-event path and its latched
     // camera angle; only its arrow remains visible after the finger is lifted.
     CVector2D releasePosition;
-    const bool touchReleased = (g_modeSwipe == 0)
-        ? (!ownsTouch && g_cameraTouchActive)
-        : CTouchInterface::IsReleased(
-              CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0);
+    // Use the camera widget ownership transition for both modes.
+    // IsReleased() can be missed in SWIPE mode on some touch-release paths,
+    // which prevents Delay Swipe's millisecond timer from ever starting.
+    const bool touchReleased = !ownsTouch && g_cameraTouchActive;
 
     if (touchReleased)
     {
@@ -387,6 +387,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.2 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.3 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
