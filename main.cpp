@@ -50,7 +50,7 @@ namespace
         const bool hasAuthor = currentHeader.find("; Author  : Drezz") != std::string::npos;
         const bool hasCredits = currentHeader.find("; Credits : Rusjj, ChatGPT, GitHub") != std::string::npos;
         if (hasTitle && hasAuthor && hasCredits &&
-            currentHeader.find("\\\\n") == std::string::npos)
+            currentHeader.find('\\\\') == std::string::npos)
             return;
 
         std::string updated(header);
