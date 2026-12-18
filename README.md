@@ -1,24 +1,21 @@
 # SwipeCam
 
-AML plugin for GTA San Andreas Android.
+AML plugin for GTA San Andreas Android. Uses the existing vehicle camera button; it does not create another touch control.
 
-Swipe on the existing vehicle camera button to control GTA's native look input. No extra touch button is created.
+## Swipe behavior
 
-## Swipe modes
+- Swipe left/right on the vehicle camera button to look in that direction.
+- The arrow indicator follows the physical swipe direction. Invert changes camera direction only; it does not move the arrow to the opposite side.
+- Releasing the finger hides the arrow.
 
-- `Mode Swipe = 1` — Fixed angle mode. After a swipe, the camera look input stops on release and the resulting view is intended to remain fixed. A normal camera-button tap requests restoration of the original vehicle view instead of intentionally cycling to another camera.
-- `Mode Swipe = 0` — Hold mode. Look input is active only while the finger is held; releasing the finger returns control to the normal camera behavior.
+### Mode Swipe
 
-## Controls
+- `1` — FIXED: after the swipe is released, the camera stays at the reached angle. Tap the camera button without swiping to restore the original vehicle camera view.
+- `0` — HOLD: while the finger is held, the camera look input is active. On release, SwipeCam requests restoration of the normal vehicle camera.
 
-- Swipe left on the camera button: look left.
-- Swipe right on the camera button: look right.
-- Keep the finger held after the swipe to sustain look input in Hold mode.
-- The direction arrow is drawn beside the existing camera button while look input is active.
+## SAUtils settings
 
-## Live settings
-
-When SAUtils is installed, SwipeCam adds settings under **Settings → Mods Settings**:
+Requires SAUtils 1.6. Options are registered under **Settings → Mods Settings**:
 - Invert Swipe Cam: OFF / ON
 - Swipe Mode: HOLD / FIXED
 - Swipe Distance
@@ -26,11 +23,9 @@ When SAUtils is installed, SwipeCam adds settings under **Settings → Mods Sett
 - Arrow Size
 - Arrow Opacity
 
-Changes made in this menu are applied immediately and saved to the INI configuration. A game restart is not required for these menu changes.
+Changes from the menu update the active variables immediately and are saved to the INI; no game restart is needed.
 
-## Configuration
-
-Config file: `net.drezzswipecam.ini`
+## INI
 
 ```ini
 [SwipeCam]
@@ -42,28 +37,22 @@ Arrow Size = 32
 Arrow Opacity = 220
 ```
 
-- `Swipe Distance`: horizontal movement threshold in pixels.
-- `Arrow Offset`: gap between the arrow and camera button.
-- `Arrow Size`: arrow width and height.
-- `Arrow Opacity`: 0–255 alpha.
+- `Swipe Distance`: swipe threshold in pixels.
+- `Arrow Offset`: gap from camera button.
+- `Arrow Size`: arrow dimensions in pixels.
+- `Arrow Opacity`: alpha from 0 to 255.
 
-## Arrow textures
+## Built-in arrow textures
 
-The plugin looks up the built-in mobile texture names:
 - `TVArrow_Left`
 - `TVArrow_Right`
 
-## Build
+## Build outputs
 
-GitHub Actions builds both Android ABIs:
-- `libSwipeCam32.so` (armeabi-v7a)
-- `libSwipeCam64.so` (arm64-v8a)
-
-## Validation
-
-The new SAUtils menu registration, live callbacks, fixed-mode camera restoration, and hold-mode release behavior require in-game validation on the target GTA SA mobile build.
+- `libSwipeCam32.so` — armeabi-v7a
+- `libSwipeCam64.so` — arm64-v8a
 
 ## Credits
 
-- Author: Drezz
-- Credits: RusJJ, ChatGPT, Github
+Author: Drezz  
+Credits: RusJJ, ChatGPT, Github
