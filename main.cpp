@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.8, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.9, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -204,23 +204,30 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdLookRight = false;
     }
 
-    // Detect release from widget ownership itself. IsReleased() can miss the
-    // camera widget's touch slot on some mobile builds, leaving look input latched.
-    if (!ownsTouch && g_cameraTouchActive)
+    // Keep the two modes on separate release paths:
+    // HOLD uses widget ownership transition (reliable on the camera touch slot).
+    // SWIPE retains the original 0.3.7 GTA release-event path and its latched
+    // camera angle; only its arrow remains visible after the finger is lifted.
+    CVector2D releasePosition;
+    const bool touchReleased = (g_modeSwipe == 0)
+        ? (!ownsTouch && g_cameraTouchActive)
+        : CTouchInterface::IsReleased(
+              CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0);
+
+    if (touchReleased)
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
 
-        // HOLD follows the live arrow: once it disappears, native look input
-        // is released and GTA's vehicle camera returns to its forward direction.
-        // SWIPE keeps only its visual arrow latch and preserves the camera angle.
         if (g_modeSwipe == 0)
         {
+            // HOLD: arrow and camera-look input end together.
             g_swipeArrowLatchedLeft = false;
             g_swipeArrowLatchedRight = false;
         }
+        // SWIPE: leave the latched arrow as feedback; do not request camera reset.
 
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
@@ -303,6 +310,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.3.8 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.9 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
