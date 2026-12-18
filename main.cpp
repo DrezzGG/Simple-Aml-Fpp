@@ -41,42 +41,24 @@ namespace
             "; Credits : Rusjj, ChatGPT, GitHub\n\n";
 
         const char* section = std::strstr(existing, "[SwipeCam]");
-        if (section)
-        {
-            const size_t headerLength = static_cast<size_t>(section - existing);
-            std::string currentHeader(existing, headerLength);
-            if (currentHeader.find("\\\\n") != std::string::npos)
-            {
-                std::string fixedHeader;
-                fixedHeader.reserve(currentHeader.size());
-                for (size_t i = 0; i < currentHeader.size(); ++i)
-                {
-                    if (currentHeader[i] == '\\\\' && i + 1 < currentHeader.size() && currentHeader[i + 1] == 'n')
-                    {
-                        fixedHeader.push_back('\n');
-                        ++i;
-                    }
-                    else fixedHeader.push_back(currentHeader[i]);
-                }
-                std::string repaired = fixedHeader;
-                repaired.append(section, static_cast<size_t>((existing + length) - section));
-                if (aml->WriteBufferToFile(path, repaired.data(), repaired.size()))
-                    logger->Info("Malformed config header repaired");
-                return;
-            }
+        if (!section)
+            return;
 
-            const bool hasAuthor = currentHeader.find("; Author  : Drezz") != std::string::npos;
-            const bool hasCredits = currentHeader.find("; Credits : Rusjj, ChatGPT, GitHub") != std::string::npos;
-            if (currentHeader.find("; SwipeCam Configuration") == 0 && hasAuthor && hasCredits)
-                return;
-        }
+        const size_t headerLength = static_cast<size_t>(section - existing);
+        const std::string currentHeader(existing, headerLength);
+        const bool hasTitle = currentHeader.find("; SwipeCam Configuration") != std::string::npos;
+        const bool hasAuthor = currentHeader.find("; Author  : Drezz") != std::string::npos;
+        const bool hasCredits = currentHeader.find("; Credits : Rusjj, ChatGPT, GitHub") != std::string::npos;
+        if (hasTitle && hasAuthor && hasCredits &&
+            currentHeader.find("\\\\n") == std::string::npos)
+            return;
 
         std::string updated(header);
-        updated.append(existing, static_cast<size_t>(length));
+        updated.append(section, static_cast<size_t>((existing + length) - section));
         if (aml->WriteBufferToFile(path, updated.data(), updated.size()))
-            logger->Info("Default config header added");
+            logger->Info("Default config header created or repaired");
         else
-            logger->Print(LogP_Warn, "Unable to add default config header");
+            logger->Print(LogP_Warn, "Unable to repair default config header");
     }
 
     void RemoveLegacyDelaySwipeConfigLine()
