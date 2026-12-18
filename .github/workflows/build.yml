@@ -125,7 +125,6 @@ jobs:
           files: |
             artifacts/libSwipeCam32.so
             artifacts/libSwipeCam64.so
-          draft: false
           overwrite_files: true
           draft: false
           prerelease: false
