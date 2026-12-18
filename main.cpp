@@ -9,7 +9,7 @@
 #include "isautils.h"
 #include <chrono>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.0, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.1, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -84,8 +84,6 @@ namespace
     void OnArrowOffsetChanged(int, int value, void*) { g_arrowOffset = (float)value; SaveFloatConfig("Arrow Offset", g_arrowOffset); }
     void OnArrowSizeChanged(int, int value, void*) { g_arrowSize = (float)value; SaveFloatConfig("Arrow Size", g_arrowSize); }
     void OnArrowOpacityChanged(int, int value, void*) { g_arrowOpacity = value; SaveIntConfig("Arrow Opacity", g_arrowOpacity); }
-    void OnDelayHoldChanged(int, int value, void*) { g_delayHoldMs = value < 0 ? 0 : value; SaveIntConfig("Delay Hold", g_delayHoldMs); }
-    void OnDelaySwipeChanged(int, int value, void*) { g_delaySwipeMs = value < 0 ? 0 : value; SaveIntConfig("Delay Swipe", g_delaySwipeMs); }
 
     void RegisterSautilsSettings()
     {
@@ -99,8 +97,6 @@ namespace
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Offset", (int)g_arrowOffset, 0, 300, OnArrowOffsetChanged, nullptr, nullptr);
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Size", (int)g_arrowSize, 8, 128, OnArrowSizeChanged, nullptr, nullptr);
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Opacity", g_arrowOpacity, 0, 255, OnArrowOpacityChanged, nullptr, nullptr);
-        g_sautils->AddSliderItem(SetType_Mods, "Delay Hold (ms)", g_delayHoldMs, 0, 10000, OnDelayHoldChanged, nullptr, nullptr);
-        g_sautils->AddSliderItem(SetType_Mods, "Delay Swipe (ms)", g_delaySwipeMs, 0, 60000, OnDelaySwipeChanged, nullptr, nullptr);
     }
 
     bool IsPlayerInVehicle()
