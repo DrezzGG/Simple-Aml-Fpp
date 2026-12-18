@@ -10,8 +10,17 @@ SwipeCam is an open-source Android Mod Loader (AML) plugin for **Grand Theft Aut
 - Optional release delays for HOLD and SWIPE modes.
 - Configurable swipe distance, arrow position, arrow size, and arrow opacity.
 - Optional camera direction inversion.
-- Left and right arrow indicators use the game's mobile texture resources.
+- Left and right arrow indicators use the original GTA San Andreas Mobile texture resources from `texdb` (`TVArrow_Left.png` and `TVArrow_Right.png`).
 - 32-bit and 64-bit Android AML libraries.
+
+## Arrow Textures
+
+SwipeCam reuses the original directional arrow textures included with **GTA San Andreas Mobile**. The indicators are loaded from the game's mobile texture resources (`texdb`):
+
+- `TVArrow_Left.png` — displayed when the player swipes left.
+- `TVArrow_Right.png` — displayed when the player swipes right.
+
+These textures are used as visual indicators beside the existing vehicle camera button. SwipeCam does not require a separate custom arrow texture pack or an additional on-screen button.
 
 ## Modes
 
