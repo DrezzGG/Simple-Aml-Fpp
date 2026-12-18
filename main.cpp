@@ -69,7 +69,8 @@ namespace
         const int touchIndex = cameraWidget->m_nTouchIndex;
         if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
             return false;
-        if (CTouchInterface::m_pSwipedWidget[touchIndex] != cameraWidget)
+        if (CTouchInterface::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
+            !CTouchInterface::IsTouchDown(touchIndex))
             return false;
 
         const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
@@ -78,8 +79,7 @@ namespace
     }
 }
 
-// Read GTA's camera-widget held state. This is widget-level state, not a raw
-// touch-slot lookup, so it remains tied to CAM_TOGGLE during a swipe.
+// Track the camera widget's initial touch slot and its release event.
 DECL_HOOK(void, CTouchInterface__Update)
 {
     CTouchInterface__Update();
@@ -94,8 +94,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         return;
     }
 
-    // Reuse the same static camera-widget swipe API from 0.1.6,
-    // which was confirmed by the user's in-game diagnostic.
+    // The initial-touch owner remains attached to this widget while the finger moves.
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
 
@@ -160,7 +159,7 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
     else if (g_swipeLookRight && g_arrowRightReady)
     {
         const float x = centerX + halfButtonWidth + gap;
-        g_arrowRight.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, white);
+        g_arrowRight.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
     }
 }
 
