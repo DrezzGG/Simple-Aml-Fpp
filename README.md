@@ -17,7 +17,7 @@ This is intended to use the game's first-person camera implementation, not a thi
 - Touch mode 3: triple-tap the camera button within the configured interval.
 - Optional on-foot toggle: one tap on the camera button.
 - Gamepad: SELECT + CUSTOM (Circle is the current default CUSTOM face button).
-- Optional reset when exiting a vehicle.
+- Configurable behavior after exiting a vehicle: restore the previous camera or keep True First Person active on foot.
 
 ## Configuration
 
@@ -51,6 +51,11 @@ Gamepad Button Fpp=SELECT+CUSTOM
 ; 0 = Disabled
 ; 1 = Reset FPP when exiting vehicle
 FPP Reset On Vehicle Exit=1
+
+; Behavior after exiting a vehicle while FPP is active
+; 0 = Restore the previous third-person camera
+; 1 = Keep FPP active on foot (True First Person)
+FPP On Foot After Vehicle Exit=0
 ```
 
 ## Build
@@ -60,7 +65,7 @@ GitHub Actions builds `libSimpleAmlFpp32.so` for `armeabi-v7a`. Run the **Build 
 ## Compatibility and status
 
 - Intended target: GTA SA Android v2.00 32-bit with AML.
-- This source update is not yet runtime-verified.
+- Version 0.3.0 adds the configurable on-foot behavior after exiting a vehicle. This source update is not yet runtime-verified.
 - A successful build confirms compilation only. Touch gesture behavior, camera appearance, vehicle seating position, and gamepad input must still be tested in-game.
 - Camera behavior can differ between vehicle models and game versions. No universal custom seat offset is claimed.
 
