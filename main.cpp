@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.0, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.1, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -15,6 +15,7 @@ namespace
     bool g_swipeLookRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
+    bool g_cameraTouchWasDown = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -64,17 +65,23 @@ DECL_HOOK(void, CTouchInterface__Update)
         return;
     }
 
-    // Use the exact static widget API already confirmed by the diagnostic
-    // build. The camera widget is WIDGET_CAM_TOGGLE and its touch slot is 0.
+    // Reuse the same static camera-widget swipe API from 0.1.6,
+    // which was confirmed by the user's in-game diagnostic.
     const bool touchDown = CTouchInterface::IsTouchDown(0);
     const bool swipedLeft =
         CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
     const bool swipedRight =
         CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
 
-    // A swipe event arms the look direction. Keep it active while the same
-    // touch slot remains down; release is the only normal stop condition.
-    if (touchDown && swipedLeft != swipedRight)
+    // Remember that this finger was active before the swipe threshold was
+    // crossed. This avoids relying on the widget's transient touch index.
+    if (touchDown)
+        g_cameraTouchWasDown = true;
+
+    // Start/refresh the look direction when GTA reports a camera-widget swipe.
+    // Do not require touchDown on this exact frame: some builds report the
+    // swipe event on the transition frame.
+    if (swipedLeft != swipedRight)
     {
         if (g_invertSwipeCam)
         {
@@ -91,12 +98,14 @@ DECL_HOOK(void, CTouchInterface__Update)
         if (swipedRight) ++g_swipeRightCount;
     }
 
-    if (!touchDown)
+    // Release only after a previously observed touch has actually ended.
+    // This keeps look input active throughout the held swipe.
+    if (!touchDown && g_cameraTouchWasDown)
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
+        g_cameraTouchWasDown = false;
     }
-
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
 }
@@ -160,6 +169,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.2.0 loaded. Invert=%d ArrowOffset=%.1f",
+    logger->Info("SwipeCam 0.2.1 loaded. Invert=%d ArrowOffset=%.1f",
         g_invertSwipeCam ? 1 : 0, g_arrowOffset);
 }
