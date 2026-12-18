@@ -313,8 +313,6 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     if (touchReleased)
     {
-        g_holdLookLeft = false;
-        g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
 
