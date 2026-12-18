@@ -132,7 +132,6 @@ namespace
     float g_previousTouchX = 0.0f;
     bool g_previousTouchValid = false;
     std::chrono::steady_clock::time_point g_holdReturnDeadline;
-    std::chrono::steady_clock::time_point g_swipeReturnDeadline;
     CSprite2d g_arrowLeft;
     CSprite2d g_arrowRight;
     unsigned int g_swipeLeftCount = 0;
@@ -375,12 +374,7 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     // Keep the two modes on separate release paths:
     // HOLD uses widget ownership transition (reliable on the camera touch slot).
-    // SWIPE retains the original 0.3.7 GTA release-event path and its latched
-    // camera angle; only its arrow remains visible after the finger is lifted.
-    CVector2D releasePosition;
     // Use the camera widget ownership transition for both modes.
-    // IsReleased() can be missed in SWIPE mode on some touch-release paths,
-    // which prevents Delay Swipe's millisecond timer from ever starting.
     const bool touchReleased = !ownsTouch && g_cameraTouchActive;
 
     if (touchReleased)
