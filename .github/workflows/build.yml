@@ -1,19 +1,25 @@
-name: Build SwipeCam32 and SwipeCam64
+name: SwipeCam Android Build
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: swipecam-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build Android AML libraries
+    name: Build 32-bit and 64-bit AML libraries
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout project
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -27,36 +33,40 @@ jobs:
         with:
           packages: ndk;27.2.12479018
 
-      - name: Fetch AML template and PSDK
+      - name: Fetch build dependencies
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p deps
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git deps/AndroidModLoader
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
           git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git deps/SAUtils
 
-      - name: Build 32-bit and 64-bit libraries
+      - name: Compile Android libraries
         shell: bash
         run: |
           set -euo pipefail
           NDK_BUILD="$ANDROID_HOME/ndk/27.2.12479018/ndk-build"
           test -x "$NDK_BUILD"
+
           "$NDK_BUILD" NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
             NDK_APPLICATION_MK=Application.mk \
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs \
             NDK_DEBUG=0 -j2
+
           mkdir -p artifacts
           cp build/libs/armeabi-v7a/libSwipeCam.so artifacts/libSwipeCam32.so
           cp build/libs/arm64-v8a/libSwipeCam.so artifacts/libSwipeCam64.so
+
           test -s artifacts/libSwipeCam32.so
           test -s artifacts/libSwipeCam64.so
 
-      - name: Upload plugin artifacts
+      - name: Upload release libraries
         uses: actions/upload-artifact@v4
         with:
-          name: SwipeCam
+          name: SwipeCam-Android
           path: artifacts/*.so
           if-no-files-found: error
           retention-days: 30
