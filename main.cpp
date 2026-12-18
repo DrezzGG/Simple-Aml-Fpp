@@ -8,8 +8,10 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 #include <chrono>
+#include <cstring>
+#include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.4, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.5, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -18,6 +20,35 @@ END_DEPLIST()
 
 namespace
 {
+    void EnsureDefaultConfigHeader()
+    {
+        if (!aml || !aml->GetConfigPath())
+            return;
+
+        char path[512];
+        std::snprintf(path, sizeof(path), "%s/net.drezzswipecam.ini", aml->GetConfigPath());
+
+        char existing[8192] = {};
+        const int length = static_cast<int>(aml->ReadFileToBuffer(path, existing, sizeof(existing) - 1));
+        if (length <= 0)
+            return;
+
+        static const char header[] =
+            "; SwipeCam Configuration\\n"
+            "; Author  : Drezz\\n"
+            "; Credits : Rusjj, ChatGPT, GitHub\\n\\n";
+
+        if (std::strncmp(existing, "; SwipeCam Configuration", 25) == 0)
+            return;
+
+        std::string updated(header);
+        updated.append(existing, static_cast<size_t>(length));
+        if (aml->WriteBufferToFile(path, updated.data(), updated.size()))
+            logger->Info("Default config header added");
+        else
+            logger->Warn("Unable to add default config header");
+    }
+
     ISAUtils* g_sautils = nullptr;
     bool g_invertSwipeCam = false;
     int g_modeSwipe = 1;
@@ -405,6 +436,7 @@ ON_MOD_LOAD()
     if (g_delaySwipeMs < 0) g_delaySwipeMs = 0;
     if (g_delaySwipeMs > 60000) g_delaySwipeMs = 60000;
     cfg->Save();
+    EnsureDefaultConfigHeader();
 
     RegisterSautilsSettings();
 
@@ -413,6 +445,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.4 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.5 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
