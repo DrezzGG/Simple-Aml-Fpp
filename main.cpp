@@ -2,84 +2,54 @@
 #include <mod/logger.h>
 #include <mod/config.h>
 
-#include <aml-psdk/game_sa/engine/Pad.h>
-#include <aml-psdk/game_sa/entity/PlayerPed.h>
 #include <aml-psdk/game_sa/other/Widgets.h>
+#include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.2, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.3, Drezz, net.drezzswipecam)
 
 namespace
 {
-    bool g_invertSwipeCam = false;
+    unsigned int g_leftSwipeEvents = 0;
+    unsigned int g_rightSwipeEvents = 0;
 
     bool IsPlayerInVehicle()
     {
         CPlayerPed* player = FindPlayerPed(0);
         return player && player->bInVehicle;
     }
-
-    bool IsSwipeLookLeft()
-    {
-        if (!IsPlayerInVehicle())
-            return false;
-
-        // Frame count 1 asks the native widget system to keep the camera
-        // button active while its swipe gesture is being evaluated.
-        const bool swipedLeft =
-            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
-        const bool swipedRight =
-            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
-
-        if (swipedLeft == swipedRight)
-            return false;
-
-        return g_invertSwipeCam ? swipedRight : swipedLeft;
-    }
-
-    bool IsSwipeLookRight()
-    {
-        if (!IsPlayerInVehicle())
-            return false;
-
-        const bool swipedLeft =
-            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
-        const bool swipedRight =
-            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
-
-        if (swipedLeft == swipedRight)
-            return false;
-
-        return g_invertSwipeCam ? swipedLeft : swipedRight;
-    }
 }
 
-// Feed the gesture into the same native look-input functions used by the
-// vehicle's left/right look controls. No weapon firing or camera-mode toggle.
-DECL_HOOK(bool, CPad__GetLookLeft, CPad* self, bool bCheckWidget)
+// Diagnostic only: observe the existing camera widget after the game's
+// touch-interface update. No camera input is injected and no camera mode
+// is changed by this build.
+DECL_HOOK(void, CTouchInterface__Update)
 {
-    if (CPad__GetLookLeft(self, bCheckWidget))
-        return true;
+    CTouchInterface__Update();
 
-    return IsSwipeLookLeft();
-}
+    // The second argument is the touch index, not a frame duration.
+    // Touch index zero is the primary finger used for this gesture.
+    const bool swipedLeft =
+        CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
+    const bool swipedRight =
+        CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
 
-DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
-{
-    if (CPad__GetLookRight(self, bCheckWidget))
-        return true;
-
-    return IsSwipeLookRight();
+    if (swipedLeft && !swipedRight)
+    {
+        ++g_leftSwipeEvents;
+        logger->Info("DIAG swipe=LEFT widget=CAM_TOGGLE(18) touch=0 inVehicle=%d leftCount=%u",
+            IsPlayerInVehicle() ? 1 : 0, g_leftSwipeEvents);
+    }
+    else if (swipedRight && !swipedLeft)
+    {
+        ++g_rightSwipeEvents;
+        logger->Info("DIAG swipe=RIGHT widget=CAM_TOGGLE(18) touch=0 inVehicle=%d rightCount=%u",
+            IsPlayerInVehicle() ? 1 : 0, g_rightSwipeEvents);
+    }
 }
 
 ON_MOD_LOAD()
 {
-    logger->SetTag("SwipeCam");
-    g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
-    cfg->Save();
-
-    HOOK(CPad__GetLookLeft, CPad::GetLookLeft);
-    HOOK(CPad__GetLookRight, CPad::GetLookRight);
-
-    logger->Info("SwipeCam 0.1.2 loaded. invertSwipeCam=%d",
-        g_invertSwipeCam ? 1 : 0);
+    logger->SetTag("SwipeCam-DIAG");
+    HOOK(CTouchInterface__Update, CTouchInterface::Update);
+    logger->Info("DIAG loaded: observing camera widget swipes only; no camera control is modified.");
 }
