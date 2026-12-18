@@ -210,9 +210,9 @@ DECL_HOOK(void, CTouchInterface__Update)
     if (CTouchInterface::IsReleased(
             CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
     {
+        const bool wasSwipeGesture = g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
-        g_holdGestureActive = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
         if (g_modeSwipe == 0)
@@ -227,7 +227,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         // A second RestoreWithJumpCut here double-triggers camera switching.
         // HOLD asks GTA's native camera controller to return behind the vehicle once.
         // SWIPE intentionally keeps the reached camera angle.
-        if (g_modeSwipe == 0 && g_swipeTriggeredDuringTouch)
+        if (g_modeSwipe == 0 && wasSwipeGesture)
             g_holdReleaseReset = true;
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
