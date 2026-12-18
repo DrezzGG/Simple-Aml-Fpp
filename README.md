@@ -2,15 +2,16 @@
 
 AML plugin for GTA San Andreas Android.
 
-Swipe left or right on the existing native vehicle camera button to trigger GTA SA's built-in look input. Each detected gesture produces a one-frame input pulse, so keeping the finger inside the camera widget does not hold the look control.
+Swipe on the existing vehicle camera button to control GTA's native look input. The selected direction remains active while the touch is held and stops immediately after release.
 
 ## Controls
 
-- Swipe right on the camera button: look right.
 - Swipe left on the camera button: look left.
-- The gesture is read only from the native camera widget while the player is in a vehicle.
-- A gesture is triggered once when detected; holding a finger inside the widget does not continuously hold the look input.
-- No extra on-screen button and no custom camera implementation.
+- Swipe right on the camera button: look right.
+- Keep the finger held after the swipe to sustain the camera look.
+- Release the finger to stop looking.
+- The direction arrow is drawn beside the existing camera button while the look input is held.
+- No extra touch button is created.
 
 ## Configuration
 
@@ -26,19 +27,30 @@ Config file: `net.drezzswipecam.ini`
 ; 1 = Invert swipe direction
 ; 0 = Normal swipe direction
 Invert Swipe Cam = 0
+
+; Distance between the arrow and the camera button (pixels)
+Arrow Offset = 48
 ```
+
+## Arrow textures
+
+The plugin looks up the built-in mobile texture names:
+- `TVArrow_Left`
+- `TVAroow_Right`
+
+Texture availability and exact in-game appearance must be validated on the target GTA SA mobile build.
 
 ## Build
 
-GitHub Actions builds both Android ABIs and packages:
+GitHub Actions builds both Android ABIs:
 - `libSwipeCam32.so` (armeabi-v7a)
 - `libSwipeCam64.so` (arm64-v8a)
 
 ## Status
 
-Swipe input uses edge-triggered one-frame pulses. Compilation and in-game behavior must be validated on the target GTA SA/AML build. The Arrow swipe feedback effect will be added after its DE resource ID is confirmed.
+The hold-to-look state is driven by the native touch-down state and camera-widget swipe detection. Build success does not replace in-game validation of touch timing, texture lookup, and arrow placement.
 
 ## Credits
 
 - Author: Drezz
-- Credits: Rusjj, ChatGPT, Github
+- Credits: RusJJ, ChatGPT, Github
