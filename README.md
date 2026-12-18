@@ -2,13 +2,14 @@
 
 AML plugin for GTA San Andreas Android.
 
-Swipe on the native vehicle camera button to cycle the vehicle camera using GTA SA's built-in shoulder-button input.
+Swipe left or right on the existing native vehicle camera button to trigger GTA SA's built-in look input. Each detected gesture produces a one-frame input pulse, so keeping the finger inside the camera widget does not hold the look control.
 
 ## Controls
 
-- Swipe right on the camera button: next camera view (native Right Shoulder 2 input).
-- Swipe left on the camera button: previous camera view (native Left Shoulder 2 input).
+- Swipe right on the camera button: look right.
+- Swipe left on the camera button: look left.
 - The gesture is read only from the native camera widget while the player is in a vehicle.
+- A gesture is triggered once when detected; holding a finger inside the widget does not continuously hold the look input.
 - No extra on-screen button and no custom camera implementation.
 
 ## Configuration
@@ -35,7 +36,7 @@ GitHub Actions builds both Android ABIs and packages:
 
 ## Status
 
-Initial implementation. Compilation and in-game behavior must be validated on the target GTA SA DE/AML build. The Arrow swipe feedback effect will be added after its DE resource ID is confirmed.
+Swipe input uses edge-triggered one-frame pulses. Compilation and in-game behavior must be validated on the target GTA SA/AML build. The Arrow swipe feedback effect will be added after its DE resource ID is confirmed.
 
 ## Credits
 
