@@ -9,7 +9,7 @@
 #include "isautils.h"
 #include <chrono>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.3, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.4, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -42,6 +42,9 @@ namespace
     int g_delaySwipeMs = 0;
     bool g_holdReturnPending = false;
     bool g_swipeReturnPending = false;
+    bool g_swipeDelayDirectionActive = false;
+    bool g_swipeDelayLookLeft = false;
+    bool g_swipeDelayLookRight = false;
     std::chrono::steady_clock::time_point g_holdReturnDeadline;
     std::chrono::steady_clock::time_point g_swipeReturnDeadline;
     CSprite2d g_arrowLeft;
@@ -78,6 +81,8 @@ namespace
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
         g_holdReturnPending = false;
         g_swipeReturnPending = false;
+        g_swipeDelayDirectionActive = false;
+        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
     }
 
     void OnSwipeDistanceChanged(int, int value, void*) { g_swipeDistance = (float)value; SaveFloatConfig("Swipe Distance", g_swipeDistance); }
@@ -171,6 +176,8 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeTriggeredDuringTouch = false;
         g_holdReturnPending = false;
         g_swipeReturnPending = false;
+        g_swipeDelayDirectionActive = false;
+        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
         return;
     }
 
@@ -184,6 +191,8 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeTriggeredDuringTouch = false;
         g_holdReturnPending = false;
         g_swipeReturnPending = false;
+        g_swipeDelayDirectionActive = false;
+        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
     }
 
     if (g_holdReturnPending && now >= g_holdReturnDeadline)
@@ -202,6 +211,9 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeReturnPending = false;
         g_swipeArrowLatchedLeft = false;
         g_swipeArrowLatchedRight = false;
+        g_swipeDelayDirectionActive = false;
+        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
+        logger->Info("Delay Swipe finished; camera return requested");
     }
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
@@ -237,6 +249,12 @@ DECL_HOOK(void, CTouchInterface__Update)
             g_holdLookLeft = swipedLeft;
             g_holdLookRight = swipedRight;
         }
+        if (g_modeSwipe == 1)
+        {
+            g_swipeDelayDirectionActive = true;
+            g_swipeDelayLookLeft = g_holdLookLeft;
+            g_swipeDelayLookRight = g_holdLookRight;
+        }
 
         if (swipedLeft) ++g_swipeLeftCount;
         if (swipedRight) ++g_swipeRightCount;
@@ -245,6 +263,11 @@ DECL_HOOK(void, CTouchInterface__Update)
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
+        if (g_modeSwipe == 1)
+        {
+            g_swipeDelayDirectionActive = false;
+            g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
+        }
     }
 
     // Keep the two modes on separate release paths:
@@ -281,22 +304,26 @@ DECL_HOOK(void, CTouchInterface__Update)
         }
         else
         {
-            const bool keepSwipeLeft = g_holdLookLeft;
-            const bool keepSwipeRight = g_holdLookRight;
-            if (g_delaySwipeMs > 0 && hadActiveSwipeAngle)
+            const bool keepSwipeLeft = g_swipeDelayLookLeft;
+            const bool keepSwipeRight = g_swipeDelayLookRight;
+            if (g_delaySwipeMs > 0 && g_swipeDelayDirectionActive)
             {
-                // Keep the last swipe look input active for the configured
-                // duration after release, then return the camera to center.
+                // Keep the last confirmed look direction active for the full
+                // configured interval, independently of the arrow UI latch.
                 g_holdLookLeft = keepSwipeLeft;
                 g_holdLookRight = keepSwipeRight;
                 g_swipeReturnPending = true;
                 g_swipeReturnDeadline = now + std::chrono::milliseconds(g_delaySwipeMs);
+                logger->Info("Delay Swipe started: %d ms, direction=%s",
+                    g_delaySwipeMs, keepSwipeLeft ? "LEFT" : "RIGHT");
             }
             else
             {
                 g_holdLookLeft = false;
                 g_holdLookRight = false;
                 g_swipeReturnPending = false;
+                g_swipeDelayDirectionActive = false;
+                g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
             }
         }
 
@@ -387,6 +414,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.3 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.4 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
