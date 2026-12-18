@@ -8,11 +8,12 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.5, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.6, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -513,6 +514,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.5 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
