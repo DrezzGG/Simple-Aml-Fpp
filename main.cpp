@@ -10,7 +10,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/enum/Camera.h>
 
-MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.3.0, Drezz, net.drezzsimplefpp)
+MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.4.0, Drezz, net.drezzsimplefpp)
 
 namespace
 {
@@ -46,6 +46,9 @@ namespace
 
     eCamMode GetFppMode()
     {
+        // Use GTA SA's native first-person modes. The game engine calculates
+        // the camera anchor itself (vehicle seat dummy / bike driver bone /
+        // on-foot ped head); this plugin must not inject guessed world offsets.
         return IsPlayerInVehicle() ? MODE_1STPERSON_RUNABOUT : MODE_1STPERSON;
     }
 
@@ -191,12 +194,13 @@ namespace
             return;
         }
 
-        if (!inVehicle && !g_cameraButtonOnFoot && !g_keepFppOnFootAfterVehicleExit)
-            return;
-
         const eCamMode wantedMode = GetFppMode();
         if (TheCamera.GetActiveMode() != wantedMode)
+        {
             TheCamera.SetActiveMode(wantedMode);
+            logger->Info("Native FPP mode enforced: %s",
+                inVehicle ? "MODE_1STPERSON_RUNABOUT" : "MODE_1STPERSON");
+        }
     }
 }
 
@@ -252,7 +256,7 @@ ON_MOD_LOAD()
     HOOK(CTimer__Update, CTimer::Update);
     HOOKSYM(CCamera__CamControl, g_gameLibrary, "_ZN7CCamera10CamControlEv");
 
-    logger->Info("Loaded v0.3.0. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d keepFppAfterExit=%d gamepad=%d",
+    logger->Info("Loaded v0.4.0 native FPP. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d keepFppAfterExit=%d gamepad=%d",
         g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0,
         g_keepFppOnFootAfterVehicleExit ? 1 : 0, g_gamepadComboEnabled ? 1 : 0);
 }
