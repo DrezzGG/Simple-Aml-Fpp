@@ -103,6 +103,8 @@ namespace
     bool g_swipeDelayDirectionActive = false;
     bool g_swipeDelayLookLeft = false;
     bool g_swipeDelayLookRight = false;
+    float g_previousTouchX = 0.0f;
+    bool g_previousTouchValid = false;
     std::chrono::steady_clock::time_point g_holdReturnDeadline;
     std::chrono::steady_clock::time_point g_swipeReturnDeadline;
     CSprite2d g_arrowLeft;
@@ -236,6 +238,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeReturnPending = false;
         g_swipeDelayDirectionActive = false;
         g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
+        g_previousTouchValid = false;
         return;
     }
 
@@ -251,6 +254,11 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeReturnPending = false;
         g_swipeDelayDirectionActive = false;
         g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
+        if (touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches)
+        {
+            g_previousTouchX = CTouchInterface::GetTouchPosition(touchIndex).x;
+            g_previousTouchValid = true;
+        }
     }
 
     if (g_holdReturnPending && now >= g_holdReturnDeadline)
@@ -293,38 +301,75 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeArrowLatchedRight = false;
     }
 
-    // Use GTA's widget ownership and touch anchor, with a configurable
-    // threshold that affects only the camera widget.
-    if (swipedLeft != swipedRight)
+    // HOLD follows the finger's offset from the camera button anchor.
+    // SWIPE follows horizontal finger movement only, so stopping or lifting
+    // the finger stops camera rotation while preserving the reached angle.
+    bool swipeMotionLeft = false;
+    bool swipeMotionRight = false;
+    if (ownsTouch && touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches)
     {
-        if (g_invertSwipeCam)
+        const CVector2D currentPosition = CTouchInterface::GetTouchPosition(touchIndex);
+        const CVector2D touchAnchor = CWidget::m_vecTouchAnchor[touchIndex];
+        const float deltaX = g_previousTouchValid ? currentPosition.x - g_previousTouchX : 0.0f;
+        const bool pastSwipeThreshold = std::fabs(currentPosition.x - touchAnchor.x) >= g_swipeDistance;
+        if (pastSwipeThreshold)
         {
-            g_holdLookLeft = swipedRight;
-            g_holdLookRight = swipedLeft;
+            swipeMotionLeft = deltaX < -0.5f;
+            swipeMotionRight = deltaX > 0.5f;
         }
-        else
+        g_previousTouchX = currentPosition.x;
+        g_previousTouchValid = true;
+    }
+    else
+    {
+        g_previousTouchValid = false;
+    }
+
+    if (g_modeSwipe == 0)
+    {
+        if (swipedLeft != swipedRight)
         {
-            g_holdLookLeft = swipedLeft;
-            g_holdLookRight = swipedRight;
+            if (g_invertSwipeCam)
+            {
+                g_holdLookLeft = swipedRight;
+                g_holdLookRight = swipedLeft;
+            }
+            else
+            {
+                g_holdLookLeft = swipedLeft;
+                g_holdLookRight = swipedRight;
+            }
         }
-        if (g_modeSwipe == 1)
+        else if (ownsTouch)
         {
+            g_holdLookLeft = false;
+            g_holdLookRight = false;
+        }
+    }
+    else
+    {
+        // Only feed look input while the finger is actually moving beyond
+        // the configured swipe threshold. A stationary finger is not HOLD.
+        if (swipeMotionLeft != swipeMotionRight)
+        {
+            if (g_invertSwipeCam)
+            {
+                g_holdLookLeft = swipeMotionRight;
+                g_holdLookRight = swipeMotionLeft;
+            }
+            else
+            {
+                g_holdLookLeft = swipeMotionLeft;
+                g_holdLookRight = swipeMotionRight;
+            }
             g_swipeDelayDirectionActive = true;
             g_swipeDelayLookLeft = g_holdLookLeft;
             g_swipeDelayLookRight = g_holdLookRight;
         }
-
-        if (swipedLeft) ++g_swipeLeftCount;
-        if (swipedRight) ++g_swipeRightCount;
-    }
-    else if (ownsTouch)
-    {
-        g_holdLookLeft = false;
-        g_holdLookRight = false;
-        if (g_modeSwipe == 1)
+        else
         {
-            g_swipeDelayDirectionActive = false;
-            g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
+            g_holdLookLeft = false;
+            g_holdLookRight = false;
         }
     }
 
@@ -361,23 +406,19 @@ DECL_HOOK(void, CTouchInterface__Update)
         }
         else
         {
-            const bool keepSwipeLeft = g_swipeDelayLookLeft;
-            const bool keepSwipeRight = g_swipeDelayLookRight;
+            // SWIPE never keeps the look input held after release. The camera
+            // stays at its reached angle; Delay Swipe only schedules a later
+            // return to the normal forward view.
+            g_holdLookLeft = false;
+            g_holdLookRight = false;
             if (g_delaySwipeMs > 0 && g_swipeDelayDirectionActive)
             {
-                // Keep the last confirmed look direction active for the full
-                // configured interval, independently of the arrow UI latch.
-                g_holdLookLeft = keepSwipeLeft;
-                g_holdLookRight = keepSwipeRight;
                 g_swipeReturnPending = true;
                 g_swipeReturnDeadline = now + std::chrono::milliseconds(g_delaySwipeMs);
-                logger->Info("Delay Swipe started: %d ms, direction=%s",
-                    g_delaySwipeMs, keepSwipeLeft ? "LEFT" : "RIGHT");
+                logger->Info("Delay Swipe scheduled: %d ms", g_delaySwipeMs);
             }
             else
             {
-                g_holdLookLeft = false;
-                g_holdLookRight = false;
                 g_swipeReturnPending = false;
                 g_swipeDelayDirectionActive = false;
                 g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
