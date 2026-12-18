@@ -58,6 +58,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SwipeCam
-          path: artifacts/*.so
+          path: |
+            artifacts/*.so
+            artifacts/*.ini
           if-no-files-found: error
           retention-days: 30
