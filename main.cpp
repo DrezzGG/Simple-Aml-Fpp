@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.6, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.7, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -30,7 +30,7 @@ namespace
     bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
-    bool g_holdReleaseReset = false;
+    bool g_holdReturnPending = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -68,6 +68,7 @@ namespace
         SaveIntConfig("Mode Swipe", g_modeSwipe);
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
+        g_holdReturnPending = false;
         g_arrowLookLeft = g_arrowLookRight = false;
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
     }
@@ -228,7 +229,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         // HOLD asks GTA's native camera controller to return behind the vehicle once.
         // SWIPE intentionally keeps the reached camera angle.
         if (g_modeSwipe == 0 && wasSwipeGesture)
-            g_holdReleaseReset = true;
+            g_holdReturnPending = true;
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
@@ -284,10 +285,14 @@ DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
 // One-shot native return behind vehicle after HOLD release.
 DECL_HOOK(bool, CPad__GetForceCameraBehindPlayer, CPad* self)
 {
-    if (g_holdReleaseReset)
+    if (g_holdReturnPending)
     {
-        g_holdReleaseReset = false;
-        return true;
+        // Keep the native return request active until GTA confirms the camera
+        // is directly behind the vehicle. A one-frame pulse can be missed.
+        if (TheCamera.GetCamDirectlyBehind())
+            g_holdReturnPending = false;
+        else
+            return true;
     }
     return CPad__GetForceCameraBehindPlayer(self);
 }
@@ -319,6 +324,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
     HOOKSYM(CPad__GetForceCameraBehindPlayer, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad26GetForceCameraBehindPlayerEv");
 
-    logger->Info("SwipeCam 0.3.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.7 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
