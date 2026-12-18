@@ -13,7 +13,7 @@
 #include <cstring>
 #include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.6, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.7, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -77,6 +77,36 @@ namespace
             logger->Print(LogP_Warn, "Unable to add default config header");
     }
 
+    void RemoveLegacyDelaySwipeConfigLine()
+    {
+        if (!aml || !aml->GetConfigPath()) return;
+        char path[512];
+        std::snprintf(path, sizeof(path), "%s/net.drezzswipecam.ini", aml->GetConfigPath());
+        char existing[8192] = {};
+        const int length = static_cast<int>(aml->ReadFileToBuffer(path, existing, sizeof(existing) - 1));
+        if (length <= 0) return;
+        std::string cleaned;
+        const char* line = existing;
+        const char* end = existing + length;
+        while (line < end)
+        {
+            const char* lineEnd = line;
+            while (lineEnd < end && *lineEnd != '\n') ++lineEnd;
+            std::string current(line, static_cast<size_t>(lineEnd - line));
+            const size_t first = current.find_first_not_of(" \t\r");
+            const bool oldEntry = first != std::string::npos && current.compare(first, 12, "Delay Swipe") == 0;
+            if (!oldEntry)
+            {
+                cleaned.append(line, static_cast<size_t>(lineEnd - line));
+                if (lineEnd < end) cleaned.push_back('\n');
+            }
+            line = lineEnd < end ? lineEnd + 1 : end;
+        }
+        if (cleaned.size() != static_cast<size_t>(length) &&
+            aml->WriteBufferToFile(path, cleaned.data(), cleaned.size()))
+            logger->Info("Legacy Delay Swipe config entry removed");
+    }
+
     ISAUtils* g_sautils = nullptr;
     bool g_invertSwipeCam = false;
     int g_modeSwipe = 1;
@@ -98,12 +128,7 @@ namespace
     float g_arrowSize = 55.0f;
     int g_arrowOpacity = 100;
     int g_delayHoldMs = 0;
-    int g_delaySwipeMs = 0;
     bool g_holdReturnPending = false;
-    bool g_swipeReturnPending = false;
-    bool g_swipeDelayDirectionActive = false;
-    bool g_swipeDelayLookLeft = false;
-    bool g_swipeDelayLookRight = false;
     float g_previousTouchX = 0.0f;
     bool g_previousTouchValid = false;
     std::chrono::steady_clock::time_point g_holdReturnDeadline;
@@ -141,9 +166,6 @@ namespace
         g_arrowLookLeft = g_arrowLookRight = false;
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
         g_holdReturnPending = false;
-        g_swipeReturnPending = false;
-        g_swipeDelayDirectionActive = false;
-        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
     }
 
     void OnSwipeDistanceChanged(int, int value, void*) { g_swipeDistance = (float)value; SaveFloatConfig("Swipe Distance", g_swipeDistance); }
@@ -236,9 +258,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
         g_holdReturnPending = false;
-        g_swipeReturnPending = false;
-        g_swipeDelayDirectionActive = false;
-        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
         g_previousTouchValid = false;
         return;
     }
@@ -252,9 +271,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_cameraTouchActive = true;
         g_swipeTriggeredDuringTouch = false;
         g_holdReturnPending = false;
-        g_swipeReturnPending = false;
-        g_swipeDelayDirectionActive = false;
-        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
         if (touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches)
         {
             g_previousTouchX = CTouchInterface::GetTouchPosition(touchIndex).x;
@@ -267,20 +283,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdLookLeft = false;
         g_holdLookRight = false;
         g_holdReturnPending = false;
-    }
-    if (g_swipeReturnPending && now >= g_swipeReturnDeadline)
-    {
-        g_holdLookLeft = false;
-        g_holdLookRight = false;
-        g_swipeLookLeft = false;
-        g_swipeLookRight = false;
-        TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
-        g_swipeReturnPending = false;
-        g_swipeArrowLatchedLeft = false;
-        g_swipeArrowLatchedRight = false;
-        g_swipeDelayDirectionActive = false;
-        g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
-        logger->Info("Delay Swipe finished; camera return requested");
     }
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
@@ -363,9 +365,6 @@ DECL_HOOK(void, CTouchInterface__Update)
                 g_holdLookLeft = swipeMotionLeft;
                 g_holdLookRight = swipeMotionRight;
             }
-            g_swipeDelayDirectionActive = true;
-            g_swipeDelayLookLeft = g_holdLookLeft;
-            g_swipeDelayLookRight = g_holdLookRight;
         }
         else
         {
@@ -407,23 +406,9 @@ DECL_HOOK(void, CTouchInterface__Update)
         }
         else
         {
-            // SWIPE never keeps the look input held after release. The camera
-            // stays at its reached angle; Delay Swipe only schedules a later
-            // return to the normal forward view.
+            // SWIPE stops look input immediately on release and keeps the reached camera angle.
             g_holdLookLeft = false;
             g_holdLookRight = false;
-            if (g_delaySwipeMs > 0 && g_swipeDelayDirectionActive)
-            {
-                g_swipeReturnPending = true;
-                g_swipeReturnDeadline = now + std::chrono::milliseconds(g_delaySwipeMs);
-                logger->Info("Delay Swipe scheduled: %d ms", g_delaySwipeMs);
-            }
-            else
-            {
-                g_swipeReturnPending = false;
-                g_swipeDelayDirectionActive = false;
-                g_swipeDelayLookLeft = g_swipeDelayLookRight = false;
-            }
         }
 
         g_cameraTouchActive = false;
@@ -491,7 +476,6 @@ ON_MOD_LOAD()
     g_arrowSize = cfg->GetFloat("Arrow Size", 55.0f, "SwipeCam");
     g_arrowOpacity = cfg->GetInt("Arrow Opacity", 100, "SwipeCam");
     g_delayHoldMs = cfg->GetInt("Delay Hold", 0, "SwipeCam");
-    g_delaySwipeMs = cfg->GetInt("Delay Swipe", 0, "SwipeCam");
     if (g_swipeDistance < 1.0f) g_swipeDistance = 1.0f;
     if (g_swipeDistance > 200.0f) g_swipeDistance = 200.0f;
     if (g_arrowOffset < 0.0f) g_arrowOffset = 0.0f;
@@ -502,10 +486,9 @@ ON_MOD_LOAD()
     if (g_arrowOpacity > 255) g_arrowOpacity = 255;
     if (g_delayHoldMs < 0) g_delayHoldMs = 0;
     if (g_delayHoldMs > 10000) g_delayHoldMs = 10000;
-    if (g_delaySwipeMs < 0) g_delaySwipeMs = 0;
-    if (g_delaySwipeMs > 60000) g_delaySwipeMs = 60000;
     cfg->Save();
     EnsureDefaultConfigHeader();
+    RemoveLegacyDelaySwipeConfigLine();
 
     RegisterSautilsSettings();
 
@@ -514,6 +497,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d DelaySwipe=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
-        g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_delaySwipeMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
+    logger->Info("SwipeCam 0.4.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+        g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
