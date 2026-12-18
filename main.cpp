@@ -2,96 +2,78 @@
 #include <mod/logger.h>
 #include <mod/config.h>
 
+#include <aml-psdk/game_sa/engine/Pad.h>
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-#include <stdio.h>
-
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.4, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.5, Drezz, net.drezzswipecam)
 
 namespace
 {
-    unsigned int g_leftSwipeEvents = 0;
-    unsigned int g_rightSwipeEvents = 0;
-    char g_logPath[1024] = {};
+    bool g_invertSwipeCam = false;
+    bool g_swipeLookLeft = false;
+    bool g_swipeLookRight = false;
 
     bool IsPlayerInVehicle()
     {
         CPlayerPed* player = FindPlayerPed(0);
         return player && player->bInVehicle;
     }
-
-    void AppendDiagnostic(const char* message)
-    {
-        if (!g_logPath[0])
-        {
-            const char* dataPath = aml ? aml->GetAndroidDataPath() : nullptr;
-            if (!dataPath || !dataPath[0])
-                return;
-
-            snprintf(g_logPath, sizeof(g_logPath), "%s/SwipeCam.log", dataPath);
-        }
-
-        FILE* file = fopen(g_logPath, "a");
-        if (!file)
-            return;
-
-        fprintf(file, "%s\n", message);
-        fflush(file);
-        fclose(file);
-    }
 }
 
-// Diagnostic only: observe the existing camera widget after the game's
-// touch-interface update. No camera input is injected and no camera mode
-// is changed by this build.
+// Capture the native camera-widget gesture once per touch-interface update.
+// The resulting one-frame flags are consumed by GTA's normal look-input path.
 DECL_HOOK(void, CTouchInterface__Update)
 {
     CTouchInterface__Update();
 
-    // Touch index zero is used for the primary finger in this diagnostic.
+    g_swipeLookLeft = false;
+    g_swipeLookRight = false;
+
+    if (!IsPlayerInVehicle())
+        return;
+
     const bool swipedLeft =
         CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
     const bool swipedRight =
         CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
 
-    if (swipedLeft && !swipedRight)
+    if (swipedLeft == swipedRight)
+        return;
+
+    if (g_invertSwipeCam)
     {
-        ++g_leftSwipeEvents;
-        char line[256];
-        snprintf(line, sizeof(line),
-            "DIAG swipe=LEFT widget=CAM_TOGGLE(18) touch=0 inVehicle=%d leftCount=%u",
-            IsPlayerInVehicle() ? 1 : 0, g_leftSwipeEvents);
-        AppendDiagnostic(line);
-        logger->Info("%s", line);
+        g_swipeLookLeft = swipedRight;
+        g_swipeLookRight = swipedLeft;
     }
-    else if (swipedRight && !swipedLeft)
+    else
     {
-        ++g_rightSwipeEvents;
-        char line[256];
-        snprintf(line, sizeof(line),
-            "DIAG swipe=RIGHT widget=CAM_TOGGLE(18) touch=0 inVehicle=%d rightCount=%u",
-            IsPlayerInVehicle() ? 1 : 0, g_rightSwipeEvents);
-        AppendDiagnostic(line);
-        logger->Info("%s", line);
+        g_swipeLookLeft = swipedLeft;
+        g_swipeLookRight = swipedRight;
     }
+}
+
+// Preserve physical/controller input and add the swipe as a native look input.
+DECL_HOOK(bool, CPad__GetLookLeft, CPad* self, bool bCheckWidget)
+{
+    return CPad__GetLookLeft(self, bCheckWidget) || g_swipeLookLeft;
+}
+
+DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
+{
+    return CPad__GetLookRight(self, bCheckWidget) || g_swipeLookRight;
 }
 
 ON_MOD_LOAD()
 {
-    logger->SetTag("SwipeCam-DIAG");
-
-    const char* dataPath = aml ? aml->GetAndroidDataPath() : nullptr;
-    if (dataPath && dataPath[0])
-    {
-        snprintf(g_logPath, sizeof(g_logPath), "%s/SwipeCam.log", dataPath);
-        AppendDiagnostic("DIAG loaded: observing camera widget swipes only; no camera control is modified.");
-        logger->Info("Diagnostic file: %s", g_logPath);
-    }
-    else
-    {
-        logger->Error("Could not get Android data path; diagnostic file unavailable.");
-    }
+    logger->SetTag("SwipeCam");
+    g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
+    cfg->Save();
 
     HOOK(CTouchInterface__Update, CTouchInterface::Update);
+    HOOK(CPad__GetLookLeft, CPad::GetLookLeft);
+    HOOK(CPad__GetLookRight, CPad::GetLookRight);
+
+    logger->Info("SwipeCam 0.1.5 loaded. Invert Swipe Cam=%d",
+        g_invertSwipeCam ? 1 : 0);
 }
