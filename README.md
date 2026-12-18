@@ -1,46 +1,37 @@
 # SwipeCam
 
-AML plugin for GTA San Andreas Android. Uses the existing vehicle camera button; it does not create another touch control.
+AML plugin for GTA San Andreas Android. Uses the existing vehicle camera button and does not create another touch control.
 
 ## Swipe behavior
 
-- Swipe left/right on the vehicle camera button to look in that direction.
-- The arrow indicator follows the physical swipe direction. Invert changes camera direction only; it does not move the arrow to the opposite side.
-- Releasing the finger hides the arrow.
+- Swipe left or right on the existing vehicle camera button to look in that direction.
+- The arrow indicator follows the physical swipe direction. Invert changes camera direction only.
+- Returning the finger to the center zone clears the latched SWIPE arrow.
+- HOLD stops camera look after release; SWIPE preserves the reached camera angle.
 
-### Mode Swipe
+## Modes
 
-- `1` — FIXED: after the swipe is released, the camera stays at the reached angle. Tap the camera button without swiping to restore the original vehicle camera view.
-- `0` — HOLD: while the finger is held, the camera look input is active. On release, SwipeCam requests restoration of the normal vehicle camera.
+- `Mode Swipe = 0` — HOLD: camera look remains active while the camera button is held. `Delay Hold` optionally keeps the look active for a short time after release.
+- `Mode Swipe = 1` — SWIPE: camera angle remains at the reached direction after release. `Delay Swipe` optionally returns the camera to normal after the configured time.
+
+## Configuration
+
+The default INI template is included in the build artifact as `net.drezzswipecam.ini`.
+
+| Key | Default | Description |
+|---|---:|---|
+| Invert Swipe Cam | 0 | 0 = normal direction, 1 = reverse camera direction |
+| Mode Swipe | 1 | 0 = HOLD, 1 = SWIPE |
+| Swipe Distance | 60 | Horizontal movement threshold in pixels |
+| Delay Hold | 0 | HOLD release delay in milliseconds; 0 = normal immediate release |
+| Delay Swipe | 0 | SWIPE auto-return delay in milliseconds; 0 = unlimited |
+| Arrow Offset | 30 | Gap between camera button and arrow in pixels |
+| Arrow Size | 55 | Arrow size in pixels |
+| Arrow Opacity | 100 | Arrow opacity from 0 to 255 |
 
 ## SAUtils settings
 
-Requires SAUtils 1.6. Options are registered under **Settings → Mods Settings**:
-- Invert Swipe Cam: OFF / ON
-- Swipe Mode: HOLD / FIXED
-- Swipe Distance
-- Arrow Offset
-- Arrow Size
-- Arrow Opacity
-
-Changes from the menu update the active variables immediately and are saved to the INI; no game restart is needed.
-
-## INI
-
-```ini
-[SwipeCam]
-Mode Swipe = 1
-Invert Swipe Cam = 0
-Swipe Distance = 22
-Arrow Offset = 48
-Arrow Size = 32
-Arrow Opacity = 220
-```
-
-- `Swipe Distance`: swipe threshold in pixels.
-- `Arrow Offset`: gap from camera button.
-- `Arrow Size`: arrow dimensions in pixels.
-- `Arrow Opacity`: alpha from 0 to 255.
+Requires SAUtils 1.6. Options are registered under Settings → Mods Settings. Values changed there are saved to the INI.
 
 ## Built-in arrow textures
 
@@ -51,8 +42,9 @@ Arrow Opacity = 220
 
 - `libSwipeCam32.so` — armeabi-v7a
 - `libSwipeCam64.so` — arm64-v8a
+- `net.drezzswipecam.ini` — default configuration template
 
 ## Credits
 
 Author: Drezz  
-Credits: RusJJ, ChatGPT, Github
+Credits: Rusjj, ChatGPT, GitHub
