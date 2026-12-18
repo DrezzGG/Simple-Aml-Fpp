@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.7, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.8, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -30,7 +30,6 @@ namespace
     bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
-    bool g_holdReturnPending = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -68,7 +67,6 @@ namespace
         SaveIntConfig("Mode Swipe", g_modeSwipe);
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
-        g_holdReturnPending = false;
         g_arrowLookLeft = g_arrowLookRight = false;
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
     }
@@ -206,31 +204,28 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdLookRight = false;
     }
 
-    // Clear the latched look input on GTA's actual camera-widget release event.
-    CVector2D releasePosition;
-    if (CTouchInterface::IsReleased(
-            CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
+    // Detect release from widget ownership itself. IsReleased() can miss the
+    // camera widget's touch slot on some mobile builds, leaving look input latched.
+    if (!ownsTouch && g_cameraTouchActive)
     {
-        const bool wasSwipeGesture = g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
+
+        // HOLD follows the live arrow: once it disappears, native look input
+        // is released and GTA's vehicle camera returns to its forward direction.
+        // SWIPE keeps only its visual arrow latch and preserves the camera angle.
         if (g_modeSwipe == 0)
         {
             g_swipeArrowLatchedLeft = false;
             g_swipeArrowLatchedRight = false;
         }
+
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
-
-        // GTA's native camera widget already processes ordinary taps.
-        // A second RestoreWithJumpCut here double-triggers camera switching.
-        // HOLD asks GTA's native camera controller to return behind the vehicle once.
-        // SWIPE intentionally keeps the reached camera angle.
-        if (g_modeSwipe == 0 && wasSwipeGesture)
-            g_holdReturnPending = true;
     }
+
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
 }
@@ -282,21 +277,6 @@ DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
     return CPad__GetLookRight(self, bCheckWidget) || g_swipeLookRight;
 }
 
-// One-shot native return behind vehicle after HOLD release.
-DECL_HOOK(bool, CPad__GetForceCameraBehindPlayer, CPad* self)
-{
-    if (g_holdReturnPending)
-    {
-        // Keep the native return request active until GTA confirms the camera
-        // is directly behind the vehicle. A one-frame pulse can be missed.
-        if (TheCamera.GetCamDirectlyBehind())
-            g_holdReturnPending = false;
-        else
-            return true;
-    }
-    return CPad__GetForceCameraBehindPlayer(self);
-}
-
 ON_MOD_LOAD()
 {
     logger->SetTag("SwipeCam");
@@ -322,8 +302,7 @@ ON_MOD_LOAD()
     HOOK(CTouchInterface__DrawAll, CTouchInterface::DrawAll);
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
-    HOOKSYM(CPad__GetForceCameraBehindPlayer, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad26GetForceCameraBehindPlayerEv");
 
-    logger->Info("SwipeCam 0.3.7 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.8 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
