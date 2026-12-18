@@ -30,7 +30,6 @@ namespace
     bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
-    bool g_holdGestureActive = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -68,7 +67,6 @@ namespace
         SaveIntConfig("Mode Swipe", g_modeSwipe);
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
-        g_holdGestureActive = false;
         g_arrowLookLeft = g_arrowLookRight = false;
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
     }
@@ -173,7 +171,6 @@ DECL_HOOK(void, CTouchInterface__Update)
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
     if (swipedLeft || swipedRight) g_swipeTriggeredDuringTouch = true;
-    g_holdGestureActive = (g_modeSwipe == 0 && ownsTouch && (swipedLeft || swipedRight));
     g_arrowLookLeft = swipedLeft;
     g_arrowLookRight = swipedRight;
     // SWIPE mode keeps the last physical swipe arrow visible after finger release.
@@ -213,8 +210,6 @@ DECL_HOOK(void, CTouchInterface__Update)
     if (CTouchInterface::IsReleased(
             CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
     {
-        const bool wasTap = g_cameraTouchActive && !g_swipeTriggeredDuringTouch;
-        const bool completedSwipe = g_cameraTouchActive && g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
         g_holdGestureActive = false;
