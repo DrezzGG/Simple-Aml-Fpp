@@ -33,6 +33,7 @@ jobs:
           mkdir -p deps
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git deps/AndroidModLoader
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
+          git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git deps/SAUtils
 
       - name: Build 32-bit and 64-bit libraries
         shell: bash
