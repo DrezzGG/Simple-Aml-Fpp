@@ -31,7 +31,7 @@ The default INI template is included in the build artifact as `net.drezzswipecam
 
 ## SAUtils settings
 
-Requires SAUtils 1.6. Options are registered under Settings → Mods Settings. Values changed there are saved to the INI.
+Requires SAUtils 1.6. The visual and mode controls are available under Settings → Mods Settings. Delay Hold and Delay Swipe are INI-only settings and are intentionally not added to SAUtils.
 
 ## Built-in arrow textures
 
