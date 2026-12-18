@@ -13,7 +13,7 @@
 #include <cstring>
 #include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.8, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.9, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -65,7 +65,9 @@ namespace
                 return;
             }
 
-            if (currentHeader.find("; SwipeCam Configuration") == 0)
+            const bool hasAuthor = currentHeader.find("; Author  : Drezz") != std::string::npos;
+            const bool hasCredits = currentHeader.find("; Credits : Rusjj, ChatGPT, GitHub") != std::string::npos;
+            if (currentHeader.find("; SwipeCam Configuration") == 0 && hasAuthor && hasCredits)
                 return;
         }
 
@@ -338,8 +340,28 @@ DECL_HOOK(void, CTouchInterface__Update)
         {
             g_swipeArrowLatchedLeft = false;
             g_swipeArrowLatchedRight = false;
+
+            // Delay Hold applies only to HOLD mode. SWIPE always keeps the
+            // reached camera angle immediately, with no return-delay timer.
+            if (g_delayHoldMs > 0 && (g_holdLookLeft || g_holdLookRight))
+            {
+                g_holdReturnPending = true;
+                g_holdReturnDeadline = now + std::chrono::milliseconds(g_delayHoldMs);
+            }
+            else
+            {
+                g_holdLookLeft = false;
+                g_holdLookRight = false;
+                g_holdReturnPending = false;
+            }
         }
-        // SWIPE leaves its last arrow visible and does not reset the reached camera angle.
+        else
+        {
+            g_holdLookLeft = false;
+            g_holdLookRight = false;
+            g_holdReturnPending = false;
+            // SWIPE leaves its last arrow visible and does not reset the reached camera angle.
+        }
 
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
@@ -427,6 +449,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.4.9 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
