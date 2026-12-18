@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.3, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.4, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -26,6 +26,8 @@ namespace
     bool g_swipeLookRight = false;
     bool g_arrowLookLeft = false;
     bool g_arrowLookRight = false;
+    bool g_swipeArrowLatchedLeft = false;
+    bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
     bool g_arrowTexturesReady = false;
@@ -66,6 +68,7 @@ namespace
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
         g_arrowLookLeft = g_arrowLookRight = false;
+        g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
     }
 
     void OnSwipeDistanceChanged(int, int value, void*) { g_swipeDistance = (float)value; SaveFloatConfig("Swipe Distance", g_swipeDistance); }
@@ -153,6 +156,10 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
+        g_swipeArrowLatchedLeft = false;
+        g_swipeArrowLatchedRight = false;
+        g_cameraTouchActive = false;
+        g_swipeTriggeredDuringTouch = false;
         return;
     }
 
@@ -165,6 +172,13 @@ DECL_HOOK(void, CTouchInterface__Update)
     if (swipedLeft || swipedRight) g_swipeTriggeredDuringTouch = true;
     g_arrowLookLeft = swipedLeft;
     g_arrowLookRight = swipedRight;
+    // SWIPE mode keeps the last physical swipe arrow visible after finger release.
+    // HOLD mode uses only the live touch state and hides the arrow on release.
+    if (g_modeSwipe == 1 && swipedLeft != swipedRight)
+    {
+        g_swipeArrowLatchedLeft = swipedLeft;
+        g_swipeArrowLatchedRight = swipedRight;
+    }
 
     // Use GTA's widget ownership and touch anchor, with a configurable
     // threshold that affects only the camera widget.
@@ -196,6 +210,11 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
+        if (g_modeSwipe == 0 || wasTap)
+        {
+            g_swipeArrowLatchedLeft = false;
+            g_swipeArrowLatchedRight = false;
+        }
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
 
@@ -214,7 +233,9 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
 {
     CTouchInterface__DrawAll(enabled);
 
-    if (!enabled || (!g_arrowLookLeft && !g_arrowLookRight))
+    const bool showLeftArrow = g_arrowLookLeft || (g_modeSwipe == 1 && g_swipeArrowLatchedLeft);
+    const bool showRightArrow = g_arrowLookRight || (g_modeSwipe == 1 && g_swipeArrowLatchedRight);
+    if (!enabled || (!showLeftArrow && !showRightArrow))
         return;
 
     CWidget* cameraWidget = CTouchInterface::m_pWidgets[CTouchInterface::WIDGET_CAM_TOGGLE];
@@ -231,12 +252,12 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
     const float gap = g_arrowOffset;
     const CRGBA arrowColor(255, 255, 255, static_cast<unsigned char>(g_arrowOpacity));
 
-    if (g_arrowLookLeft && g_arrowLeftReady)
+    if (showLeftArrow && g_arrowLeftReady)
     {
         const float x = centerX - halfButtonWidth - gap - arrowSize;
         g_arrowLeft.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
     }
-    else if (g_arrowLookRight && g_arrowRightReady)
+    else if (showRightArrow && g_arrowRightReady)
     {
         const float x = centerX + halfButtonWidth + gap;
         g_arrowRight.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
