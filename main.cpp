@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.2, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.3, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -49,8 +49,8 @@ namespace
     }
 }
 
-// Read the actual camera widget's own gesture state. Keep the direction latched
-// until the same touch slot is released, even if the finger moves outside the button.
+// Read GTA's camera-widget held state. This is widget-level state, not a raw
+// touch-slot lookup, so it remains tied to CAM_TOGGLE during a swipe.
 DECL_HOOK(void, CTouchInterface__Update)
 {
     CTouchInterface__Update();
@@ -67,14 +67,13 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     // Reuse the same static camera-widget swipe API from 0.1.6,
     // which was confirmed by the user's in-game diagnostic.
-    const bool touchDown = CTouchInterface::IsTouchDown(cameraWidget->m_nTouchIndex);
+    const bool touchDown = CTouchInterface::IsHeldDown(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
     const bool swipedLeft =
         CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
     const bool swipedRight =
         CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
 
-    // Remember that this finger was active before the swipe threshold was
-    // crossed. This avoids relying on the widget's transient touch index.
+    // Remember that the camera widget was held before/while the swipe is active.
     if (touchDown)
         g_cameraTouchWasDown = true;
 
@@ -98,8 +97,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         if (swipedRight) ++g_swipeRightCount;
     }
 
-    // Release only after a previously observed touch has actually ended.
-    // This keeps look input active throughout the held swipe.
+    // Release only when GTA reports that the camera widget is no longer held.
     if (!touchDown && g_cameraTouchWasDown)
     {
         g_holdLookLeft = false;
@@ -169,6 +167,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.2.2 loaded. Invert=%d ArrowOffset=%.1f",
+    logger->Info("SwipeCam 0.2.3 loaded. Invert=%d ArrowOffset=%.1f",
         g_invertSwipeCam ? 1 : 0, g_arrowOffset);
 }
