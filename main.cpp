@@ -8,7 +8,12 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.0, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.1, Drezz, net.drezzswipecam)
+
+BEGIN_DEPLIST()
+ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
+ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils, 1.6)
+END_DEPLIST()
 
 namespace
 {
@@ -19,6 +24,8 @@ namespace
     bool g_swipeTriggeredDuringTouch = false;
     bool g_swipeLookLeft = false;
     bool g_swipeLookRight = false;
+    bool g_arrowLookLeft = false;
+    bool g_arrowLookRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
     bool g_arrowTexturesReady = false;
@@ -143,6 +150,8 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdLookRight = false;
         g_swipeLookLeft = false;
         g_swipeLookRight = false;
+        g_arrowLookLeft = false;
+        g_arrowLookRight = false;
         return;
     }
 
@@ -153,6 +162,8 @@ DECL_HOOK(void, CTouchInterface__Update)
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
     if (swipedLeft || swipedRight) g_swipeTriggeredDuringTouch = true;
+    g_arrowLookLeft = swipedLeft;
+    g_arrowLookRight = swipedRight;
 
     // Use GTA's widget ownership and touch anchor, with a configurable
     // threshold that affects only the camera widget.
@@ -181,6 +192,8 @@ DECL_HOOK(void, CTouchInterface__Update)
         const bool wasTap = g_cameraTouchActive && !g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
+        g_arrowLookLeft = false;
+        g_arrowLookRight = false;
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
         if (g_modeSwipe == 1 && wasTap)
@@ -195,7 +208,7 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
 {
     CTouchInterface__DrawAll(enabled);
 
-    if (!enabled || (!g_swipeLookLeft && !g_swipeLookRight))
+    if (!enabled || (!g_arrowLookLeft && !g_arrowLookRight))
         return;
 
     CWidget* cameraWidget = CTouchInterface::m_pWidgets[CTouchInterface::WIDGET_CAM_TOGGLE];
@@ -212,12 +225,12 @@ DECL_HOOK(void, CTouchInterface__DrawAll, bool enabled)
     const float gap = g_arrowOffset;
     const CRGBA arrowColor(255, 255, 255, static_cast<unsigned char>(g_arrowOpacity));
 
-    if (g_swipeLookLeft && g_arrowLeftReady)
+    if (g_arrowLookLeft && g_arrowLeftReady)
     {
         const float x = centerX - halfButtonWidth - gap - arrowSize;
         g_arrowLeft.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
     }
-    else if (g_swipeLookRight && g_arrowRightReady)
+    else if (g_arrowLookRight && g_arrowRightReady)
     {
         const float x = centerX + halfButtonWidth + gap;
         g_arrowRight.Draw(x, centerY - arrowSize * 0.5f, arrowSize, arrowSize, arrowColor);
