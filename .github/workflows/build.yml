@@ -1,32 +1,40 @@
-name: SwipeCam Android Build
+name: SwipeCam Android Release
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - "v*"
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Release tag (for example v1.0.0)"
+        required: true
+        default: "v1.0.0"
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: swipecam-android-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: swipecam-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    name: Build 32-bit and 64-bit AML libraries
+    name: Build Android AML libraries
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Install Android NDK
         uses: android-actions/setup-android@v3
@@ -42,7 +50,7 @@ jobs:
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
           git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git deps/SAUtils
 
-      - name: Compile Android libraries
+      - name: Compile 32-bit and 64-bit libraries
         shell: bash
         run: |
           set -euo pipefail
@@ -59,14 +67,38 @@ jobs:
           mkdir -p artifacts
           cp build/libs/armeabi-v7a/libSwipeCam.so artifacts/libSwipeCam32.so
           cp build/libs/arm64-v8a/libSwipeCam.so artifacts/libSwipeCam64.so
-
           test -s artifacts/libSwipeCam32.so
           test -s artifacts/libSwipeCam64.so
 
-      - name: Upload release libraries
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: SwipeCam-Android
-          path: artifacts/*.so
-          if-no-files-found: error
-          retention-days: 30
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
+          target_commitish: main
+          name: SwipeCam ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
+          body: |
+            ## SwipeCam ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
+
+            Initial stable release of SwipeCam, an Android Mod Loader plugin for GTA San Andreas Mobile.
+
+            ### Included builds
+            - **libSwipeCam32.so** — armeabi-v7a (32-bit)
+            - **libSwipeCam64.so** — arm64-v8a (64-bit)
+
+            ### Features
+            - Left/right swipe camera control using the existing vehicle camera button.
+            - HOLD and SWIPE camera modes.
+            - Configurable swipe distance, release delays, arrow offset, size, and opacity.
+            - Optional camera direction inversion.
+
+            ### Installation
+            Download the library matching your device ABI and install it through Android Mod Loader. The configuration file is generated automatically by AML on first launch.
+
+            ### Source and license
+            Source code: https://github.com/DrezzGG/SimpleSwipeCam
+            License: MIT
+          files: |
+            artifacts/libSwipeCam32.so
+            artifacts/libSwipeCam64.so
+          draft: false
+          prerelease: false
