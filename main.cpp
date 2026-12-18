@@ -10,7 +10,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/enum/Camera.h>
 
-MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.2.0, Drezz, net.drezzsimplefpp)
+MYMODCFGNAME(net.drezzsimplefpp, Simple AML FPP, 0.3.0, Drezz, net.drezzsimplefpp)
 
 namespace
 {
@@ -22,6 +22,7 @@ namespace
     int  g_tapIntervalMs = kDefaultTapIntervalMs;
     bool g_cameraButtonOnFoot = false;
     bool g_resetOnVehicleExit = true;
+    bool g_keepFppOnFootAfterVehicleExit = false;
 
     bool g_gamepadComboEnabled = true;
 
@@ -184,13 +185,13 @@ namespace
 
         const bool inVehicle = IsPlayerInVehicle();
 
-        if (!inVehicle && g_resetOnVehicleExit)
+        if (!inVehicle && !g_keepFppOnFootAfterVehicleExit)
         {
             SetFpp(false, "vehicle exit");
             return;
         }
 
-        if (!inVehicle && !g_cameraButtonOnFoot)
+        if (!inVehicle && !g_cameraButtonOnFoot && !g_keepFppOnFootAfterVehicleExit)
             return;
 
         const eCamMode wantedMode = GetFppMode();
@@ -221,6 +222,7 @@ ON_MOD_LOAD()
     g_tapIntervalMs = cfg->GetInt("Touch Tap Interval (ms)", kDefaultTapIntervalMs, "Fpp Control");
     g_cameraButtonOnFoot = cfg->GetBool("Camera Button On Foot", false, "Fpp Control");
     g_resetOnVehicleExit = cfg->GetBool("FPP Reset On Vehicle Exit", true, "Fpp Control");
+    g_keepFppOnFootAfterVehicleExit = cfg->GetBool("FPP On Foot After Vehicle Exit", !g_resetOnVehicleExit, "Fpp Control");
     const char* gamepadButton = cfg->GetString("Gamepad Button Fpp", "SELECT+CUSTOM", "Fpp Control");
     g_gamepadComboEnabled = gamepadButton && std::strcmp(gamepadButton, "SELECT+CUSTOM") == 0;
 
@@ -250,6 +252,7 @@ ON_MOD_LOAD()
     HOOK(CTimer__Update, CTimer::Update);
     HOOKSYM(CCamera__CamControl, g_gameLibrary, "_ZN7CCamera10CamControlEv");
 
-    logger->Info("Loaded v0.2.0. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d gamepad=%d",
-        g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0, g_gamepadComboEnabled ? 1 : 0);
+    logger->Info("Loaded v0.3.0. touchMode=%d hold=%dms tapInterval=%dms onFoot=%d keepFppAfterExit=%d gamepad=%d",
+        g_touchMode, g_holdDurationMs, g_tapIntervalMs, g_cameraButtonOnFoot ? 1 : 0,
+        g_keepFppOnFootAfterVehicleExit ? 1 : 0, g_gamepadComboEnabled ? 1 : 0);
 }
