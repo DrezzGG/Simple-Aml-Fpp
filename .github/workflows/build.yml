@@ -1,4 +1,4 @@
-name: Build SimpleAmlFpp32
+name: Build SwipeCam32 and SwipeCam64
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build armeabi-v7a plugin
+    name: Build Android AML libraries
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project
@@ -34,7 +34,7 @@ jobs:
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git deps/AndroidModLoader
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
 
-      - name: Build 32-bit shared library
+      - name: Build 32-bit and 64-bit libraries
         shell: bash
         run: |
           set -euo pipefail
@@ -46,14 +46,16 @@ jobs:
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs \
             NDK_DEBUG=0 -j2
-          test -f build/libs/armeabi-v7a/libSimpleAmlFpp32.so
           mkdir -p artifacts
-          cp build/libs/armeabi-v7a/libSimpleAmlFpp32.so artifacts/
+          cp build/libs/armeabi-v7a/libSwipeCam.so artifacts/libSwipeCam32.so
+          cp build/libs/arm64-v8a/libSwipeCam.so artifacts/libSwipeCam64.so
+          test -s artifacts/libSwipeCam32.so
+          test -s artifacts/libSwipeCam64.so
 
-      - name: Upload plugin artifact
+      - name: Upload plugin artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: SimpleAmlFpp32
-          path: artifacts/libSimpleAmlFpp32.so
+          name: SwipeCam
+          path: artifacts/*.so
           if-no-files-found: error
           retention-days: 30
