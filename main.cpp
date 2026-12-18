@@ -282,7 +282,6 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     if (touchReleased)
     {
-        const bool hadActiveSwipeAngle = g_swipeArrowLatchedLeft || g_swipeArrowLatchedRight;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
 
