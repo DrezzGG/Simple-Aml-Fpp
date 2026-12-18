@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.9, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.0, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -64,12 +64,17 @@ DECL_HOOK(void, CTouchInterface__Update)
         return;
     }
 
-    const bool swipedLeft = cameraWidget->IsSwipedLeft();
-    const bool swipedRight = cameraWidget->IsSwipedRight();
+    // Use the exact static widget API already confirmed by the diagnostic
+    // build. The camera widget is WIDGET_CAM_TOGGLE and its touch slot is 0.
+    const bool touchDown = CTouchInterface::IsTouchDown(0);
+    const bool swipedLeft =
+        CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
+    const bool swipedRight =
+        CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
 
-    // Swipe detection can be reported on the release/update edge. Do not gate
-    // this event behind IsTouchDown(), or the direction can be discarded.
-    if (swipedLeft != swipedRight)
+    // A swipe event arms the look direction. Keep it active while the same
+    // touch slot remains down; release is the only normal stop condition.
+    if (touchDown && swipedLeft != swipedRight)
     {
         if (g_invertSwipeCam)
         {
@@ -86,8 +91,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         if (swipedRight) ++g_swipeRightCount;
     }
 
-    const int touchIndex = cameraWidget->m_nTouchIndex;
-    if (touchIndex < 0 || !CTouchInterface::IsTouchDown(touchIndex))
+    if (!touchDown)
     {
         g_holdLookLeft = false;
         g_holdLookRight = false;
@@ -156,6 +160,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.1.9 loaded. Invert=%d ArrowOffset=%.1f",
+    logger->Info("SwipeCam 0.2.0 loaded. Invert=%d ArrowOffset=%.1f",
         g_invertSwipeCam ? 1 : 0, g_arrowOffset);
 }
