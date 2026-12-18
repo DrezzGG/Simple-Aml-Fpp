@@ -35,12 +35,38 @@ namespace
             return;
 
         static const char header[] =
-            "; SwipeCam Configuration\\n"
-            "; Author  : Drezz\\n"
-            "; Credits : Rusjj, ChatGPT, GitHub\\n\\n";
+            "; SwipeCam Configuration\n"
+            "; Author  : Drezz\n"
+            "; Credits : Rusjj, ChatGPT, GitHub\n\n";
 
-        if (std::strncmp(existing, "; SwipeCam Configuration", 25) == 0)
-            return;
+        const char* section = std::strstr(existing, "[SwipeCam]");
+        if (section)
+        {
+            const size_t headerLength = static_cast<size_t>(section - existing);
+            std::string currentHeader(existing, headerLength);
+            if (currentHeader.find("\\\\n") != std::string::npos)
+            {
+                std::string fixedHeader;
+                fixedHeader.reserve(currentHeader.size());
+                for (size_t i = 0; i < currentHeader.size(); ++i)
+                {
+                    if (currentHeader[i] == '\\\\' && i + 1 < currentHeader.size() && currentHeader[i + 1] == 'n')
+                    {
+                        fixedHeader.push_back('\\n');
+                        ++i;
+                    }
+                    else fixedHeader.push_back(currentHeader[i]);
+                }
+                std::string repaired = fixedHeader;
+                repaired.append(section, existing + length);
+                if (aml->WriteBufferToFile(path, repaired.data(), repaired.size()))
+                    logger->Info("Malformed config header repaired");
+                return;
+            }
+
+            if (currentHeader.find("; SwipeCam Configuration") == 0)
+                return;
+        }
 
         std::string updated(header);
         updated.append(existing, static_cast<size_t>(length));
