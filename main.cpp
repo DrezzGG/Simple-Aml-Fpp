@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.1, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.2, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -67,7 +67,7 @@ DECL_HOOK(void, CTouchInterface__Update)
 
     // Reuse the same static camera-widget swipe API from 0.1.6,
     // which was confirmed by the user's in-game diagnostic.
-    const bool touchDown = CTouchInterface::IsTouchDown(0);
+    const bool touchDown = CTouchInterface::IsTouchDown(cameraWidget->m_nTouchIndex);
     const bool swipedLeft =
         CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
     const bool swipedRight =
@@ -169,6 +169,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.2.1 loaded. Invert=%d ArrowOffset=%.1f",
+    logger->Info("SwipeCam 0.2.2 loaded. Invert=%d ArrowOffset=%.1f",
         g_invertSwipeCam ? 1 : 0, g_arrowOffset);
 }
