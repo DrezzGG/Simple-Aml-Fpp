@@ -6,7 +6,7 @@
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.5, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.6, Drezz, net.drezzswipecam)
 
 namespace
 {
@@ -71,9 +71,9 @@ ON_MOD_LOAD()
     cfg->Save();
 
     HOOK(CTouchInterface__Update, CTouchInterface::Update);
-    HOOK(CPad__GetLookLeft, CPad::GetLookLeft);
-    HOOK(CPad__GetLookRight, CPad::GetLookRight);
+    HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
+    HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.1.5 loaded. Invert Swipe Cam=%d",
+    logger->Info("SwipeCam 0.1.6 loaded. Invert Swipe Cam=%d",
         g_invertSwipeCam ? 1 : 0);
 }
