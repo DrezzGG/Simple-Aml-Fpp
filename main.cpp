@@ -34,9 +34,9 @@ namespace
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
-    float g_swipeDistance = 22.0f;
-    float g_arrowOffset = 48.0f;
-    float g_arrowSize = 32.0f;
+    float g_swipeDistance = 60.0f;
+    float g_arrowOffset = 30.0f;
+    float g_arrowSize = 55.0f;
     int g_arrowOpacity = 100;
     int g_delayHoldMs = 0;
     int g_delaySwipeMs = 0;
@@ -350,9 +350,9 @@ ON_MOD_LOAD()
     logger->SetTag("SwipeCam");
     g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
     g_modeSwipe = cfg->GetInt("Mode Swipe", 1, "SwipeCam") != 0 ? 1 : 0;
-    g_swipeDistance = cfg->GetFloat("Swipe Distance", 22.0f, "SwipeCam");
-    g_arrowOffset = cfg->GetFloat("Arrow Offset", 48.0f, "SwipeCam");
-    g_arrowSize = cfg->GetFloat("Arrow Size", 32.0f, "SwipeCam");
+    g_swipeDistance = cfg->GetFloat("Swipe Distance", 60.0f, "SwipeCam");
+    g_arrowOffset = cfg->GetFloat("Arrow Offset", 30.0f, "SwipeCam");
+    g_arrowSize = cfg->GetFloat("Arrow Size", 55.0f, "SwipeCam");
     g_arrowOpacity = cfg->GetInt("Arrow Opacity", 100, "SwipeCam");
     g_delayHoldMs = cfg->GetInt("Delay Hold", 0, "SwipeCam");
     g_delaySwipeMs = cfg->GetInt("Delay Swipe", 0, "SwipeCam");
