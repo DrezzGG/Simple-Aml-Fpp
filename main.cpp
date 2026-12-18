@@ -179,6 +179,13 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeArrowLatchedLeft = swipedLeft;
         g_swipeArrowLatchedRight = swipedRight;
     }
+    else if (g_modeSwipe == 1 && ownsTouch)
+    {
+        // The finger returned to the camera button's neutral center zone.
+        // Clear the persistent arrow because the camera is back to its normal view.
+        g_swipeArrowLatchedLeft = false;
+        g_swipeArrowLatchedRight = false;
+    }
 
     // Use GTA's widget ownership and touch anchor, with a configurable
     // threshold that affects only the camera widget.
