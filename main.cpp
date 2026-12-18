@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.2, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.3, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -78,9 +78,9 @@ namespace
         g_sautils = reinterpret_cast<ISAUtils*>(GetInterface("SAUtils"));
         if (!g_sautils) { logger->Info("SAUtils unavailable; menu settings skipped"); return; }
         static const char* onOff[] = { "OFF", "ON" };
-        static const char* modes[] = { "HOLD", "FIXED" };
-        g_sautils->AddClickableItem(SetType_Mods, "Invert Swipe Cam", g_invertSwipeCam ? 1 : 0, 0, 1, onOff, OnInvertChanged, nullptr);
-        g_sautils->AddClickableItem(SetType_Mods, "Swipe Mode", g_modeSwipe, 0, 1, modes, OnModeSwipeChanged, nullptr);
+        static const char* modes[] = { "HOLD", "SWIPE" };
+        g_sautils->AddClickableItem(SetType_Mods, "Invert Camera Swipe", g_invertSwipeCam ? 1 : 0, 0, 1, onOff, OnInvertChanged, nullptr);
+        g_sautils->AddClickableItem(SetType_Mods, "Mode Camera Swipe", g_modeSwipe, 0, 1, modes, OnModeSwipeChanged, nullptr);
         g_sautils->AddSliderItem(SetType_Mods, "Swipe Distance", (int)g_swipeDistance, 1, 200, OnSwipeDistanceChanged, nullptr, nullptr);
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Offset", (int)g_arrowOffset, 0, 300, OnArrowOffsetChanged, nullptr, nullptr);
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Size", (int)g_arrowSize, 8, 128, OnArrowSizeChanged, nullptr, nullptr);
@@ -280,6 +280,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.3.2 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.3 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
