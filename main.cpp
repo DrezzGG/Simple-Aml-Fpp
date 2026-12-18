@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.4, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.5, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -30,6 +30,7 @@ namespace
     bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
+    bool g_holdGestureActive = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -67,6 +68,7 @@ namespace
         SaveIntConfig("Mode Swipe", g_modeSwipe);
         g_holdLookLeft = g_holdLookRight = false;
         g_swipeLookLeft = g_swipeLookRight = false;
+        g_holdGestureActive = false;
         g_arrowLookLeft = g_arrowLookRight = false;
         g_swipeArrowLatchedLeft = g_swipeArrowLatchedRight = false;
     }
@@ -160,6 +162,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeArrowLatchedRight = false;
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
+        g_holdGestureActive = false;
         return;
     }
 
@@ -170,6 +173,7 @@ DECL_HOOK(void, CTouchInterface__Update)
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
     if (swipedLeft || swipedRight) g_swipeTriggeredDuringTouch = true;
+    g_holdGestureActive = (g_modeSwipe == 0 && ownsTouch && (swipedLeft || swipedRight));
     g_arrowLookLeft = swipedLeft;
     g_arrowLookRight = swipedRight;
     // SWIPE mode keeps the last physical swipe arrow visible after finger release.
@@ -198,6 +202,11 @@ DECL_HOOK(void, CTouchInterface__Update)
         if (swipedLeft) ++g_swipeLeftCount;
         if (swipedRight) ++g_swipeRightCount;
     }
+    else if (ownsTouch)
+    {
+        g_holdLookLeft = false;
+        g_holdLookRight = false;
+    }
 
     // Clear the latched look input on GTA's actual camera-widget release event.
     CVector2D releasePosition;
@@ -208,6 +217,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         const bool completedSwipe = g_cameraTouchActive && g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
+        g_holdGestureActive = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
         if (g_modeSwipe == 0 || wasTap)
@@ -218,11 +228,9 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
 
-        // FIXED (1): leave the camera at the angle reached by the swipe.
-        // A normal tap on the camera widget restores the original vehicle view.
-        // HOLD (0): return to the normal vehicle camera as soon as the swipe ends.
-        if ((g_modeSwipe == 1 && wasTap) || (g_modeSwipe == 0 && completedSwipe))
-            TheCamera.RestoreWithJumpCut();
+        // GTA's native camera widget already processes ordinary taps.
+        // A second RestoreWithJumpCut here double-triggers camera switching.
+        // HOLD stops injecting look input on release; SWIPE keeps the reached angle.
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
@@ -301,6 +309,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.3.3 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.5 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
