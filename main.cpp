@@ -6,12 +6,11 @@
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 #include <aml-psdk/game_sa/other/Widgets.h>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.1, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.1.2, Drezz, net.drezzswipecam)
 
 namespace
 {
     bool g_invertSwipeCam = false;
-    bool g_swipeLatched = false;
 
     bool IsPlayerInVehicle()
     {
@@ -19,61 +18,57 @@ namespace
         return player && player->bInVehicle;
     }
 
-    void InjectLookInput(bool lookRight)
-    {
-        CPad* pad = CPad::GetPad(0);
-        if (!pad)
-            return;
-
-        // Inject after the native pad update so GTA can consume this input
-        // during the current game frame through GetLookLeft/GetLookRight.
-        if (lookRight)
-            pad->NewState.RightShoulder2 = 255;
-        else
-            pad->NewState.LeftShoulder2 = 255;
-    }
-
-    void PollCameraSwipe()
+    bool IsSwipeLookLeft()
     {
         if (!IsPlayerInVehicle())
-        {
-            g_swipeLatched = false;
-            return;
-        }
+            return false;
+
+        // Frame count 1 asks the native widget system to keep the camera
+        // button active while its swipe gesture is being evaluated.
+        const bool swipedLeft =
+            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
+        const bool swipedRight =
+            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
+
+        if (swipedLeft == swipedRight)
+            return false;
+
+        return g_invertSwipeCam ? swipedRight : swipedLeft;
+    }
+
+    bool IsSwipeLookRight()
+    {
+        if (!IsPlayerInVehicle())
+            return false;
 
         const bool swipedLeft =
-            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
+            CTouchInterface::IsSwipedLeft(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
         const bool swipedRight =
-            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 0);
+            CTouchInterface::IsSwipedRight(CTouchInterface::WIDGET_CAM_TOGGLE, 1);
 
-        // Ignore ambiguous input and wait for the gesture to end before
-        // accepting another swipe. This prevents repeated shoulder pulses.
         if (swipedLeft == swipedRight)
-        {
-            g_swipeLatched = false;
-            return;
-        }
+            return false;
 
-        if (g_swipeLatched)
-            return;
-
-        bool lookRight = swipedRight;
-        if (g_invertSwipeCam)
-            lookRight = !lookRight;
-
-        InjectLookInput(lookRight);
-        g_swipeLatched = true;
-
-        logger->Info("Camera swipe: %s (invert=%d)",
-            lookRight ? "LOOK_RIGHT" : "LOOK_LEFT",
-            g_invertSwipeCam ? 1 : 0);
+        return g_invertSwipeCam ? swipedLeft : swipedRight;
     }
 }
 
-DECL_HOOKv(CPad__UpdatePads)
+// Feed the gesture into the same native look-input functions used by the
+// vehicle's left/right look controls. No weapon firing or camera-mode toggle.
+DECL_HOOK(bool, CPad__GetLookLeft, CPad* self, bool bCheckWidget)
 {
-    CPad__UpdatePads();
-    PollCameraSwipe();
+    if (CPad__GetLookLeft(self, bCheckWidget))
+        return true;
+
+    return IsSwipeLookLeft();
+}
+
+DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
+{
+    if (CPad__GetLookRight(self, bCheckWidget))
+        return true;
+
+    return IsSwipeLookRight();
 }
 
 ON_MOD_LOAD()
@@ -82,8 +77,9 @@ ON_MOD_LOAD()
     g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
     cfg->Save();
 
-    HOOK(CPad__UpdatePads, CPad::UpdatePads);
+    HOOK(CPad__GetLookLeft, CPad::GetLookLeft);
+    HOOK(CPad__GetLookRight, CPad::GetLookRight);
 
-    logger->Info("SwipeCam 0.1.1 loaded. invertSwipeCam=%d",
+    logger->Info("SwipeCam 0.1.2 loaded. invertSwipeCam=%d",
         g_invertSwipeCam ? 1 : 0);
 }
