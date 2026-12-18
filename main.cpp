@@ -13,7 +13,7 @@
 #include <cstring>
 #include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.7, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.8, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -129,8 +129,6 @@ namespace
     int g_arrowOpacity = 100;
     int g_delayHoldMs = 0;
     bool g_holdReturnPending = false;
-    float g_previousTouchX = 0.0f;
-    bool g_previousTouchValid = false;
     std::chrono::steady_clock::time_point g_holdReturnDeadline;
     CSprite2d g_arrowLeft;
     CSprite2d g_arrowRight;
@@ -257,7 +255,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
         g_holdReturnPending = false;
-        g_previousTouchValid = false;
         return;
     }
 
@@ -272,8 +269,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdReturnPending = false;
         if (touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches)
         {
-            g_previousTouchX = CTouchInterface::GetTouchPosition(touchIndex).x;
-            g_previousTouchValid = true;
         }
     }
 
@@ -303,82 +298,39 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeArrowLatchedRight = false;
     }
 
-    // HOLD follows the finger's offset from the camera button anchor.
-    // SWIPE follows horizontal finger movement only, so stopping or lifting
-    // the finger stops camera rotation while preserving the reached angle.
-    bool swipeMotionLeft = false;
-    bool swipeMotionRight = false;
-    if (ownsTouch && touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches)
+    // Both modes use GTA's native touch-anchor threshold while the finger is down.
+    // Their difference is the release behavior, not the live look input.
+    if (swipedLeft != swipedRight)
     {
-        const CVector2D currentPosition = CTouchInterface::GetTouchPosition(touchIndex);
-        const CVector2D touchAnchor = CWidget::m_vecTouchAnchor[touchIndex];
-        const float deltaX = g_previousTouchValid ? currentPosition.x - g_previousTouchX : 0.0f;
-        const bool pastSwipeThreshold = std::fabs(currentPosition.x - touchAnchor.x) >= g_swipeDistance;
-        if (pastSwipeThreshold)
+        if (g_invertSwipeCam)
         {
-            swipeMotionLeft = deltaX < -0.5f;
-            swipeMotionRight = deltaX > 0.5f;
-        }
-        g_previousTouchX = currentPosition.x;
-        g_previousTouchValid = true;
-    }
-    else
-    {
-        g_previousTouchValid = false;
-    }
-
-    if (g_modeSwipe == 0)
-    {
-        if (swipedLeft != swipedRight)
-        {
-            if (g_invertSwipeCam)
-            {
-                g_holdLookLeft = swipedRight;
-                g_holdLookRight = swipedLeft;
-            }
-            else
-            {
-                g_holdLookLeft = swipedLeft;
-                g_holdLookRight = swipedRight;
-            }
-        }
-        else if (ownsTouch)
-        {
-            g_holdLookLeft = false;
-            g_holdLookRight = false;
-        }
-    }
-    else
-    {
-        // Only feed look input while the finger is actually moving beyond
-        // the configured swipe threshold. A stationary finger is not HOLD.
-        if (swipeMotionLeft != swipeMotionRight)
-        {
-            if (g_invertSwipeCam)
-            {
-                g_holdLookLeft = swipeMotionRight;
-                g_holdLookRight = swipeMotionLeft;
-            }
-            else
-            {
-                g_holdLookLeft = swipeMotionLeft;
-                g_holdLookRight = swipeMotionRight;
-            }
+            g_holdLookLeft = swipedRight;
+            g_holdLookRight = swipedLeft;
         }
         else
         {
-            g_holdLookLeft = false;
-            g_holdLookRight = false;
+            g_holdLookLeft = swipedLeft;
+            g_holdLookRight = swipedRight;
         }
     }
+    else if (ownsTouch)
+    {
+        g_holdLookLeft = false;
+        g_holdLookRight = false;
+    }
 
-    // Keep the two modes on separate release paths:
-    // HOLD uses widget ownership transition (reliable on the camera touch slot).
-    // Use the camera widget ownership transition for both modes.
-    const bool touchReleased = !ownsTouch && g_cameraTouchActive;
+    // Restore the release handling from the confirmed 0.3.9 behavior:
+    // HOLD uses widget ownership; SWIPE uses GTA's actual IsReleased event.
+    CVector2D releasePosition;
+    const bool touchReleased = (g_modeSwipe == 0)
+        ? (!ownsTouch && g_cameraTouchActive)
+        : CTouchInterface::IsReleased(
+              CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0);
 
     if (touchReleased)
     {
+        g_holdLookLeft = false;
+        g_holdLookRight = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
 
@@ -386,24 +338,8 @@ DECL_HOOK(void, CTouchInterface__Update)
         {
             g_swipeArrowLatchedLeft = false;
             g_swipeArrowLatchedRight = false;
-            if (g_delayHoldMs > 0 && (g_holdLookLeft || g_holdLookRight))
-            {
-                g_holdReturnPending = true;
-                g_holdReturnDeadline = now + std::chrono::milliseconds(g_delayHoldMs);
-            }
-            else
-            {
-                g_holdLookLeft = false;
-                g_holdLookRight = false;
-                g_holdReturnPending = false;
-            }
         }
-        else
-        {
-            // SWIPE stops look input immediately on release and keeps the reached camera angle.
-            g_holdLookLeft = false;
-            g_holdLookRight = false;
-        }
+        // SWIPE leaves its last arrow visible and does not reset the reached camera angle.
 
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
