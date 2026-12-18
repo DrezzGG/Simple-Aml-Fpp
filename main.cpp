@@ -5,12 +5,18 @@
 #include <aml-psdk/game_sa/engine/Pad.h>
 #include <aml-psdk/game_sa/other/Widgets.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
+#include <aml-psdk/game_sa/entity/Camera.h>
+#include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.2.4, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.0, Drezz, net.drezzswipecam)
 
 namespace
 {
+    ISAUtils* g_sautils = nullptr;
     bool g_invertSwipeCam = false;
+    int g_modeSwipe = 1;
+    bool g_cameraTouchActive = false;
+    bool g_swipeTriggeredDuringTouch = false;
     bool g_swipeLookLeft = false;
     bool g_swipeLookRight = false;
     bool g_holdLookLeft = false;
@@ -26,6 +32,52 @@ namespace
     CSprite2d g_arrowRight;
     unsigned int g_swipeLeftCount = 0;
     unsigned int g_swipeRightCount = 0;
+
+    void SaveIntConfig(const char* key, int value)
+    {
+        ConfigEntry* entry = cfg->Bind(key, value, "SwipeCam");
+        if (entry) { entry->SetInt(value); cfg->Save(); delete entry; }
+    }
+
+    void SaveFloatConfig(const char* key, float value)
+    {
+        ConfigEntry* entry = cfg->Bind(key, value, "SwipeCam");
+        if (entry) { entry->SetFloat(value); cfg->Save(); delete entry; }
+    }
+
+    void OnInvertChanged(int, int value, void*)
+    {
+        g_invertSwipeCam = value != 0;
+        ConfigEntry* entry = cfg->Bind("Invert Swipe Cam", false, "SwipeCam");
+        if (entry) { entry->SetBool(g_invertSwipeCam); cfg->Save(); delete entry; }
+    }
+
+    void OnModeSwipeChanged(int, int value, void*)
+    {
+        g_modeSwipe = value ? 1 : 0;
+        SaveIntConfig("Mode Swipe", g_modeSwipe);
+        g_holdLookLeft = g_holdLookRight = false;
+        g_swipeLookLeft = g_swipeLookRight = false;
+    }
+
+    void OnSwipeDistanceChanged(int, int value, void*) { g_swipeDistance = (float)value; SaveFloatConfig("Swipe Distance", g_swipeDistance); }
+    void OnArrowOffsetChanged(int, int value, void*) { g_arrowOffset = (float)value; SaveFloatConfig("Arrow Offset", g_arrowOffset); }
+    void OnArrowSizeChanged(int, int value, void*) { g_arrowSize = (float)value; SaveFloatConfig("Arrow Size", g_arrowSize); }
+    void OnArrowOpacityChanged(int, int value, void*) { g_arrowOpacity = value; SaveIntConfig("Arrow Opacity", g_arrowOpacity); }
+
+    void RegisterSautilsSettings()
+    {
+        g_sautils = reinterpret_cast<ISAUtils*>(GetInterface("SAUtils"));
+        if (!g_sautils) { logger->Info("SAUtils unavailable; menu settings skipped"); return; }
+        static const char* onOff[] = { "OFF", "ON" };
+        static const char* modes[] = { "HOLD", "FIXED" };
+        g_sautils->AddClickableItem(SetType_Mods, "Invert Swipe Cam", g_invertSwipeCam ? 1 : 0, 0, 1, onOff, OnInvertChanged, nullptr);
+        g_sautils->AddClickableItem(SetType_Mods, "Swipe Mode", g_modeSwipe, 0, 1, modes, OnModeSwipeChanged, nullptr);
+        g_sautils->AddSliderItem(SetType_Mods, "Swipe Distance", (int)g_swipeDistance, 1, 200, OnSwipeDistanceChanged, nullptr, nullptr);
+        g_sautils->AddSliderItem(SetType_Mods, "Arrow Offset", (int)g_arrowOffset, 0, 300, OnArrowOffsetChanged, nullptr, nullptr);
+        g_sautils->AddSliderItem(SetType_Mods, "Arrow Size", (int)g_arrowSize, 8, 128, OnArrowSizeChanged, nullptr, nullptr);
+        g_sautils->AddSliderItem(SetType_Mods, "Arrow Opacity", g_arrowOpacity, 0, 255, OnArrowOpacityChanged, nullptr, nullptr);
+    }
 
     bool IsPlayerInVehicle()
     {
@@ -94,9 +146,13 @@ DECL_HOOK(void, CTouchInterface__Update)
         return;
     }
 
-    // The initial-touch owner remains attached to this widget while the finger moves.
+    const int touchIndex = cameraWidget->m_nTouchIndex;
+    const bool ownsTouch = touchIndex >= 0 && touchIndex < CTouchInterface::m_nMaxTouches &&
+        CWidget::m_pInitialTouchWidget[touchIndex] == cameraWidget && CTouchInterface::IsTouchDown(touchIndex);
+    if (ownsTouch && !g_cameraTouchActive) { g_cameraTouchActive = true; g_swipeTriggeredDuringTouch = false; }
     const bool swipedLeft = IsCameraSwipeLeft(cameraWidget);
     const bool swipedRight = IsCameraSwipeRight(cameraWidget);
+    if (swipedLeft || swipedRight) g_swipeTriggeredDuringTouch = true;
 
     // Use GTA's widget ownership and touch anchor, with a configurable
     // threshold that affects only the camera widget.
@@ -122,8 +178,13 @@ DECL_HOOK(void, CTouchInterface__Update)
     if (CTouchInterface::IsReleased(
             CTouchInterface::WIDGET_CAM_TOGGLE, &releasePosition, 0))
     {
+        const bool wasTap = g_cameraTouchActive && !g_swipeTriggeredDuringTouch;
         g_holdLookLeft = false;
         g_holdLookRight = false;
+        g_cameraTouchActive = false;
+        g_swipeTriggeredDuringTouch = false;
+        if (g_modeSwipe == 1 && wasTap)
+            TheCamera.RestoreWithJumpCut();
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
@@ -178,6 +239,7 @@ ON_MOD_LOAD()
 {
     logger->SetTag("SwipeCam");
     g_invertSwipeCam = cfg->GetBool("Invert Swipe Cam", false, "SwipeCam");
+    g_modeSwipe = cfg->GetInt("Mode Swipe", 1, "SwipeCam") != 0 ? 1 : 0;
     g_swipeDistance = cfg->GetFloat("Swipe Distance", 22.0f, "SwipeCam");
     g_arrowOffset = cfg->GetFloat("Arrow Offset", 48.0f, "SwipeCam");
     g_arrowSize = cfg->GetFloat("Arrow Size", 32.0f, "SwipeCam");
@@ -192,11 +254,13 @@ ON_MOD_LOAD()
     if (g_arrowOpacity > 255) g_arrowOpacity = 255;
     cfg->Save();
 
+    RegisterSautilsSettings();
+
     HOOK(CTouchInterface__Update, CTouchInterface::Update);
     HOOK(CTouchInterface__DrawAll, CTouchInterface::DrawAll);
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.2.4 loaded. Invert=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
-        g_invertSwipeCam ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
+    logger->Info("SwipeCam 0.3.0 loaded. Invert=%d ModeSwipe=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+        g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
