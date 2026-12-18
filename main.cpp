@@ -55,12 +55,12 @@ namespace
         const int touchIndex = cameraWidget->m_nTouchIndex;
         if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
             return false;
-        if (CTouchInterface::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
+        if (CWidget::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
             !CTouchInterface::IsTouchDown(touchIndex))
             return false;
 
         const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
-        const CVector2D anchor = CTouchInterface::m_vecTouchAnchor[touchIndex];
+        const CVector2D anchor = CWidget::m_vecTouchAnchor[touchIndex];
         return current.x < anchor.x - g_swipeDistance;
     }
 
@@ -69,12 +69,12 @@ namespace
         const int touchIndex = cameraWidget->m_nTouchIndex;
         if (touchIndex < 0 || touchIndex >= CTouchInterface::m_nMaxTouches)
             return false;
-        if (CTouchInterface::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
+        if (CWidget::m_pInitialTouchWidget[touchIndex] != cameraWidget ||
             !CTouchInterface::IsTouchDown(touchIndex))
             return false;
 
         const CVector2D current = CTouchInterface::GetTouchPosition(touchIndex);
-        const CVector2D anchor = CTouchInterface::m_vecTouchAnchor[touchIndex];
+        const CVector2D anchor = CWidget::m_vecTouchAnchor[touchIndex];
         return current.x > anchor.x + g_swipeDistance;
     }
 }
