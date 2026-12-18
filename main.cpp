@@ -8,7 +8,7 @@
 #include <aml-psdk/game_sa/entity/Camera.h>
 #include "isautils.h"
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.5, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.3.6, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -30,6 +30,7 @@ namespace
     bool g_swipeArrowLatchedRight = false;
     bool g_holdLookLeft = false;
     bool g_holdLookRight = false;
+    bool g_holdReleaseReset = false;
     bool g_arrowTexturesReady = false;
     bool g_arrowLeftReady = false;
     bool g_arrowRightReady = false;
@@ -160,7 +161,6 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_swipeArrowLatchedRight = false;
         g_cameraTouchActive = false;
         g_swipeTriggeredDuringTouch = false;
-        g_holdGestureActive = false;
         return;
     }
 
@@ -215,7 +215,7 @@ DECL_HOOK(void, CTouchInterface__Update)
         g_holdGestureActive = false;
         g_arrowLookLeft = false;
         g_arrowLookRight = false;
-        if (g_modeSwipe == 0 || wasTap)
+        if (g_modeSwipe == 0)
         {
             g_swipeArrowLatchedLeft = false;
             g_swipeArrowLatchedRight = false;
@@ -225,7 +225,10 @@ DECL_HOOK(void, CTouchInterface__Update)
 
         // GTA's native camera widget already processes ordinary taps.
         // A second RestoreWithJumpCut here double-triggers camera switching.
-        // HOLD stops injecting look input on release; SWIPE keeps the reached angle.
+        // HOLD asks GTA's native camera controller to return behind the vehicle once.
+        // SWIPE intentionally keeps the reached camera angle.
+        if (g_modeSwipe == 0 && g_swipeTriggeredDuringTouch)
+            g_holdReleaseReset = true;
     }
     g_swipeLookLeft = g_holdLookLeft && !g_holdLookRight;
     g_swipeLookRight = g_holdLookRight && !g_holdLookLeft;
@@ -278,6 +281,17 @@ DECL_HOOK(bool, CPad__GetLookRight, CPad* self, bool bCheckWidget)
     return CPad__GetLookRight(self, bCheckWidget) || g_swipeLookRight;
 }
 
+// One-shot native return behind vehicle after HOLD release.
+DECL_HOOK(bool, CPad__GetForceCameraBehindPlayer, CPad* self)
+{
+    if (g_holdReleaseReset)
+    {
+        g_holdReleaseReset = false;
+        return true;
+    }
+    return CPad__GetForceCameraBehindPlayer(self);
+}
+
 ON_MOD_LOAD()
 {
     logger->SetTag("SwipeCam");
@@ -303,7 +317,8 @@ ON_MOD_LOAD()
     HOOK(CTouchInterface__DrawAll, CTouchInterface::DrawAll);
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
+    HOOKSYM(CPad__GetForceCameraBehindPlayer, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad26GetForceCameraBehindPlayerEv");
 
-    logger->Info("SwipeCam 0.3.5 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 0.3.6 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
