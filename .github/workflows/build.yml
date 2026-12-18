@@ -100,7 +100,7 @@ jobs:
           target_commitish: main
           name: SwipeCam ${{ github.ref == 'refs/heads/main' && 'v1.0.0' || (github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name) }}
           body: |
-            ## SwipeCam ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
+            ## SwipeCam ${{ github.ref == 'refs/heads/main' && 'v1.0.0' || (github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name) }}
 
             Updated stable release build for GTA San Andreas Mobile.
 
