@@ -86,7 +86,8 @@ jobs:
             Based on the v1.0.0 source baseline.
 
             ### Updates
-            - Broad vehicle compatibility without a vehicle-model whitelist; uses GTA's native camera-toggle widget wherever the game exposes it.
+            - Tested vehicle support: cars, motorcycles, airplanes, and helicopters.
+            - No car-only model whitelist; camera input uses GTA's native camera-toggle widget.
             - Preserved HOLD and SWIPE behavior.
             - Cleaned the generated INI header with Author and Credits above the normal [SwipeCam] settings.
             - Preserved existing configuration values.
