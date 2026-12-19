@@ -13,7 +13,7 @@ Version: **1.0.1**, based on the v1.0.0 source baseline.
 - Configurable swipe distance, arrow position, arrow size, and arrow opacity.
 - Optional camera direction inversion.
 - Left and right arrow indicators use the original GTA San Andreas Mobile texture resources from `texdb` (`TVArrow_Left.png` and `TVArrow_Right.png`).
-- Supports vehicle classes that expose GTA's native camera-toggle widget; no car-only model filter is applied.
+- **Tested vehicle support:** cars, motorcycles, airplanes, and helicopters. These four vehicle categories have been tested with SwipeCam; there is no car-only model filter.
 - 32-bit and 64-bit Android AML libraries.
 
 ## Arrow Textures
@@ -49,6 +49,10 @@ Configuration file: `net.drezzswipecam.ini`
 | `Arrow Opacity` | `100` | Arrow opacity from `0` to `255`. |
 
 The INI begins with an Author and Credits header, followed by the normal [SwipeCam] settings section. Existing configuration values are preserved when the header is repaired or added.
+
+## Tested Vehicle Compatibility
+
+The confirmed tested categories are **cars, motorcycles, airplanes, and helicopters**. SwipeCam uses the existing GTA camera-toggle touch widget and does not restrict support to car models. Other vehicle categories are not included in the tested-coverage claim until separately verified.
 
 ## Requirements
 
