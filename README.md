@@ -1,8 +1,10 @@
-# SwipeCam
+# SwipeCam 1.0.1
 
 SwipeCam is an open-source Android Mod Loader (AML) plugin for **Grand Theft Auto: San Andreas – Mobile**. It adds left/right swipe camera control to the game's existing vehicle camera button without creating an additional touch control.
 
 ## Features
+
+Version: **1.0.1**, based on the v1.0.0 source baseline.
 
 - Swipe left or right on the existing vehicle camera button to control the camera.
 - **HOLD mode:** camera look remains active while the camera button is held.
@@ -11,6 +13,7 @@ SwipeCam is an open-source Android Mod Loader (AML) plugin for **Grand Theft Aut
 - Configurable swipe distance, arrow position, arrow size, and arrow opacity.
 - Optional camera direction inversion.
 - Left and right arrow indicators use the original GTA San Andreas Mobile texture resources from `texdb` (`TVArrow_Left.png` and `TVArrow_Right.png`).
+- Supports vehicle classes that expose GTA's native camera-toggle widget; no car-only model filter is applied.
 - 32-bit and 64-bit Android AML libraries.
 
 ## Arrow Textures
@@ -45,7 +48,7 @@ Configuration file: `net.drezzswipecam.ini`
 | `Arrow Size` | `55` | Arrow size. |
 | `Arrow Opacity` | `100` | Arrow opacity from `0` to `255`. |
 
-The configuration header identifies the author and credits. Existing configuration values are preserved when the header is repaired or added.
+The INI begins with an Author and Credits header, followed by the normal [SwipeCam] settings section. Existing configuration values are preserved when the header is repaired or added.
 
 ## Requirements
 
