@@ -13,7 +13,7 @@
 #include <cstring>
 #include <string>
 
-MYMODCFGNAME(net.drezzswipecam, SwipeCam, 0.4.9, Drezz, net.drezzswipecam)
+MYMODCFGNAME(net.drezzswipecam, SwipeCam, 1.0.1, Drezz, net.drezzswipecam)
 
 BEGIN_DEPLIST()
 ADD_DEPENDENCY_VER(net.rusjj.aml, 1.2)
@@ -38,7 +38,7 @@ namespace
         static const char header[] =
             "; SwipeCam Configuration\n"
             "; Author  : Drezz\n"
-            "; Credits : Rusjj, ChatGPT, GitHub\n\n";
+            "; Credits : RusJJ, ChatGPT, GitHub\n\n";
 
         const char* section = std::strstr(existing, "[SwipeCam]");
         if (!section)
@@ -48,7 +48,7 @@ namespace
         const std::string currentHeader(existing, headerLength);
         const bool hasTitle = currentHeader.find("; SwipeCam Configuration") != std::string::npos;
         const bool hasAuthor = currentHeader.find("; Author  : Drezz") != std::string::npos;
-        const bool hasCredits = currentHeader.find("; Credits : Rusjj, ChatGPT, GitHub") != std::string::npos;
+        const bool hasCredits = currentHeader.find("; Credits : RusJJ, ChatGPT, GitHub") != std::string::npos;
         if (hasTitle && hasAuthor && hasCredits &&
             currentHeader.find('\\') == std::string::npos)
             return;
@@ -168,10 +168,12 @@ namespace
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Opacity", g_arrowOpacity, 0, 255, OnArrowOpacityChanged, nullptr, nullptr);
     }
 
+    // No vehicle-model whitelist: use the native camera-toggle widget
+    // for every vehicle class in which the game exposes that control.
     bool IsPlayerInVehicle()
     {
         CPlayerPed* player = FindPlayerPed(0);
-        return player && player->bInVehicle;
+        return player != nullptr && player->bInVehicle;
     }
 
     void LoadArrowTextures(CWidget* cameraWidget)
@@ -429,6 +431,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 0.4.9 loaded. Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 1.0.1 loaded. VehicleScope=native-camera-widget-vehicles Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
