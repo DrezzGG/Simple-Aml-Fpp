@@ -168,8 +168,8 @@ namespace
         g_sautils->AddSliderItem(SetType_Mods, "Arrow Opacity", g_arrowOpacity, 0, 255, OnArrowOpacityChanged, nullptr, nullptr);
     }
 
-    // No vehicle-model whitelist: use the native camera-toggle widget
-    // for every vehicle class in which the game exposes that control.
+    // Tested vehicle coverage: cars, motorcycles, airplanes, and helicopters.
+    // No vehicle-model whitelist; input is routed through GTA's native camera-toggle widget.
     bool IsPlayerInVehicle()
     {
         CPlayerPed* player = FindPlayerPed(0);
@@ -431,6 +431,6 @@ ON_MOD_LOAD()
     HOOKSYM(CPad__GetLookLeft, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad11GetLookLeftEb");
     HOOKSYM(CPad__GetLookRight, aml->GetLibHandle("libGTASA.so"), "_ZN4CPad12GetLookRightEb");
 
-    logger->Info("SwipeCam 1.0.1 loaded. VehicleScope=native-camera-widget-vehicles Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
+    logger->Info("SwipeCam 1.0.1 loaded. VehicleScope=tested-cars-motorcycles-airplanes-helicopters Invert=%d ModeSwipe=%d SAUtils=%d SwipeDistance=%.1f DelayHold=%d ArrowOffset=%.1f ArrowSize=%.1f ArrowOpacity=%d",
         g_invertSwipeCam ? 1 : 0, g_modeSwipe, g_sautils ? 1 : 0, g_swipeDistance, g_delayHoldMs, g_arrowOffset, g_arrowSize, g_arrowOpacity);
 }
