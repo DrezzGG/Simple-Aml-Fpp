@@ -1,4 +1,4 @@
-name: SwipeCam Android Release
+name: SwipeCam Android Build and Release
 
 on:
   push:
@@ -9,40 +9,36 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Release tag to update (for example v1.0.0)"
+        description: "Release tag to publish (for example v1.0.1)"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
         type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: swipecam-release-${{ github.ref }}
+  group: swipecam-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build Android AML libraries
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Install Android NDK
         uses: android-actions/setup-android@v3
         with:
           packages: ndk;27.2.12479018
-
       - name: Fetch build dependencies
         shell: bash
         run: |
@@ -51,86 +47,59 @@ jobs:
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git deps/AndroidModLoader
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git deps/aml-psdk
           git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git deps/SAUtils
-
       - name: Compile 32-bit and 64-bit libraries
         shell: bash
         run: |
           set -euo pipefail
           NDK_BUILD="$ANDROID_HOME/ndk/27.2.12479018/ndk-build"
           test -x "$NDK_BUILD"
-
           "$NDK_BUILD" NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
             NDK_APPLICATION_MK=Application.mk \
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs \
             NDK_DEBUG=0 -j2
-
           mkdir -p artifacts
           cp build/libs/armeabi-v7a/libSwipeCam.so artifacts/libSwipeCam32.so
           cp build/libs/arm64-v8a/libSwipeCam.so artifacts/libSwipeCam64.so
           test -s artifacts/libSwipeCam32.so
           test -s artifacts/libSwipeCam64.so
-
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: SwipeCam-Android
+          name: SwipeCam-1.0.1-Android
           path: |
             artifacts/libSwipeCam32.so
             artifacts/libSwipeCam64.so
           if-no-files-found: error
           retention-days: 30
-
-      - name: Move stable release tag to this build
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -f v1.0.0 "$GITHUB_SHA"
-          git push origin refs/tags/v1.0.0 --force
-
-      - name: Publish or update GitHub Release
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && 'v1.0.0' || (github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name) }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
           target_commitish: main
-          name: SwipeCam ${{ github.ref == 'refs/heads/main' && 'v1.0.0' || (github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name) }}
+          name: SwipeCam ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
           body: |
-            ## SwipeCam ${{ github.ref == 'refs/heads/main' && 'v1.0.0' || (github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name) }}
+            ## SwipeCam 1.0.1
 
-            Updated stable release build for GTA San Andreas Mobile.
+            Based on the v1.0.0 source baseline.
 
-            SwipeCam adds swipe-based vehicle camera control through the game's existing camera button. It does not add another on-screen control.
-
-            ### Features
-            - **HOLD mode:** camera look stays active while the camera button is held and returns to normal on release.
-            - **SWIPE mode:** preserves the reached camera angle after the finger is released.
-            - Adjustable swipe distance.
-            - HOLD-only release delay (`Delay Hold`). There is no SWIPE delay setting.
-            - Optional camera direction inversion.
-            - Adjustable arrow offset, size, and opacity.
-            - Direction indicators use the original GTA San Andreas Mobile `texdb` textures: `TVArrow_Left.png` and `TVArrow_Right.png`.
+            ### Updates
+            - Broad vehicle compatibility without a vehicle-model whitelist; uses GTA's native camera-toggle widget wherever the game exposes it.
+            - Preserved HOLD and SWIPE behavior.
+            - Cleaned the generated INI header with Author and Credits above the normal [SwipeCam] settings.
+            - Preserved existing configuration values.
 
             ### Included libraries
-            - `libSwipeCam32.so` — armeabi-v7a (32-bit)
-            - `libSwipeCam64.so` — arm64-v8a (64-bit)
-
-            ### Configuration
-            AML automatically generates `net.drezzswipecam.ini` on first launch. The default configuration includes the author and credits header. The INI file is generated at runtime and is not bundled as a separate release asset.
-
-            ### Installation
-            Download the library matching your device ABI and install it through Android Mod Loader.
+            - libSwipeCam32.so — armeabi-v7a (32-bit)
+            - libSwipeCam64.so — arm64-v8a (64-bit)
 
             ### Credits
             - Author: Drezz
             - Credits: RusJJ, ChatGPT, GitHub
 
-            ### Source and license
-            Source code: https://github.com/DrezzGG/SimpleSwipeCam
+            Source: https://github.com/DrezzGG/SimpleSwipeCam
             License: MIT
           files: |
             artifacts/libSwipeCam32.so
